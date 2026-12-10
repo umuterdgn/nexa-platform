@@ -159,6 +159,8 @@ async function handleUpsertProduct(req: Request) {
       type: pricingType === "QUOTE_BASED" ? "service" : "saas",
       ssoUrl: ssoUrl || undefined,
       panelUrl: ssoUrl || undefined,
+      webhookSyncUrl: body.webhookSyncUrl ? String(body.webhookSyncUrl).trim() : undefined,
+      webhookSecret: body.webhookSecret ? String(body.webhookSecret).trim() : undefined,
       features,
       pricing,
       price: monthlyPrice,

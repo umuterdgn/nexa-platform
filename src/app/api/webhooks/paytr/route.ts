@@ -3,6 +3,7 @@ import {
   verifyPaytrWebhookHash,
   handleSuccessfulOrderPayment,
 } from "@/lib/services/provisioning-service";
+import { provisionOrderEntitlements } from "@/lib/services/entitlement-service";
 import { sendB2bEmail } from "@/lib/services/email-service";
 import { prisma } from "@/lib/prisma";
 
@@ -81,6 +82,14 @@ export async function POST(req: Request) {
     // 4. Ödeme Başarılı: Siparişi "SUCCESS" Yap, SSO Lisansı Tanımla ve Provisioning Başlat
     const result = await handleSuccessfulOrderPayment(merchantOid);
 
+    // 4b. Merkezi Yetki (Tenant Entitlements) & Hedef SaaS Webhook Senkronizasyonu
+    try {
+      const entitlementRes = await provisionOrderEntitlements(merchantOid);
+      console.log(`[PayTR Webhook] Entitlement Provisioning:`, entitlementRes);
+    } catch (entErr) {
+      console.warn("[PayTR Webhook] Entitlement provisioning uyarısı:", entErr);
+    }
+
     // 5. Müşteriye Kurumsal Resend E-postası ile SSO Bağlantısını Gönder
     try {
       const order = await (prisma as any).order?.findUnique({
@@ -131,11 +140,13 @@ export async function GET(req: Request) {
   if (orderNumber) {
     try {
       await handleSuccessfulOrderPayment(orderNumber);
+      const entitlementRes = await provisionOrderEntitlements(orderNumber);
       return NextResponse.json({
         success: true,
         orderNumber,
         status: "SUCCESS",
-        message: "Sipariş test modunda başarıyla onaylandı ve SSO hakları tanımlandı.",
+        entitlement: entitlementRes,
+        message: "Sipariş test modunda başarıyla onaylandı, SSO ve Merkezi Yetki senkronizasyonu tamamlandı.",
       });
     } catch (e: any) {
       return NextResponse.json({ error: e?.message }, { status: 500 });

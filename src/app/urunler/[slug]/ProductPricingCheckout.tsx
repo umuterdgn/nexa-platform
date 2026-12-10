@@ -26,20 +26,44 @@ import type {
   PricingTier,
   CheckoutResponse,
 } from "@/types/saas";
+import type { SerializedAddon } from "@/lib/services/entitlement-service";
 
 interface Props {
   product: SaaSProductDetail;
+  dbAddons?: SerializedAddon[];
 }
 
-export function ProductPricingCheckout({ product }: Props) {
+export function ProductPricingCheckout({ product, dbAddons = [] }: Props) {
   // 1. Durum Yönetimi (Checkout State)
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("YEARLY");
   const [selectedTier, setSelectedTier] = useState<PricingTier>(
     product.plans.find((p) => p.isPopular)?.tier || product.plans[0]?.tier || "PRO"
   );
-  const [selectedAddonKeys, setSelectedAddonKeys] = useState<string[]>([
-    "extra-50-users", // Varsayılan popüler eklenti seçili
-  ]);
+
+  // Merkezi MongoDB `addons` listesi (boşsa ürünün gömülü addon'larını normalize et)
+  const effectiveAddons: SerializedAddon[] = useMemo(() => {
+    if (dbAddons && dbAddons.length > 0) return dbAddons;
+    return (product.addons || []).map((a, idx) => ({
+      id: a.id,
+      name: a.title,
+      slug: a.key,
+      description: a.description || "",
+      featureKey: a.key,
+      type: "MODULE",
+      billingCycle: "RECURRING",
+      monthlyPrice: a.monthlyPrice,
+      annualMonthlyPrice: a.yearlyPrice,
+      oneTimePrice: 0,
+      unitLabel: "Modül",
+      quotaDelta: 0,
+      productSlugs: [product.slug],
+      includedInPlanIds: [],
+      isActive: true,
+      order: idx + 1,
+    }));
+  }, [dbAddons, product.addons, product.slug]);
+
+  const [addonQuantities, setAddonQuantities] = useState<Record<string, number>>({});
 
   // Sipariş & Firma Form Modal Durumu
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -65,19 +89,24 @@ export function ProductPricingCheckout({ product }: Props) {
     );
   }, [product.plans, selectedTier]);
 
-  // Seçili aktif eklentiler
-  const selectedAddons = useMemo(() => {
-    return product.addons.filter((addon) =>
-      selectedAddonKeys.includes(addon.key)
-    );
-  }, [product.addons, selectedAddonKeys]);
+  // Seçili ve planda ücretsiz dahil OLMAYAN ücretli eklentiler
+  const selectedPaidAddons = useMemo(() => {
+    return effectiveAddons
+      .filter((addon) => {
+        const qty = addonQuantities[addon.id] || 0;
+        const isIncluded = addon.includedInPlanIds.includes(activePlan.id);
+        return qty > 0 && !isIncluded;
+      })
+      .map((addon) => ({
+        addon,
+        quantity: addonQuantities[addon.id] || 1,
+      }));
+  }, [effectiveAddons, addonQuantities, activePlan.id]);
 
   // 2. Anlık Tutar ve Fiyat Hesaplama
   const pricingCalculations = useMemo(() => {
     const isYearly = billingCycle === "YEARLY";
 
-    // Seçilen plan birim fiyatı
-    // Yıllık döngüde peşin yıllık tutar = aylık indirimli * 12
     const planMonthlyEquivalent = isYearly
       ? activePlan.yearlyPrice
       : activePlan.monthlyPrice;
@@ -86,24 +115,29 @@ export function ProductPricingCheckout({ product }: Props) {
       ? activePlan.yearlyPrice * 12
       : activePlan.monthlyPrice;
 
-    // Eklentiler toplamı
-    const addonsMonthlyTotal = selectedAddons.reduce((sum, addon) => {
-      return sum + (isYearly ? addon.yearlyPrice : addon.monthlyPrice);
-    }, 0);
+    let addonsMonthlyTotal = 0;
+    let addonsTotal = 0;
+    let addonsNormalAnnual = 0;
 
-    const addonsTotal = isYearly ? addonsMonthlyTotal * 12 : addonsMonthlyTotal;
+    for (const { addon, quantity } of selectedPaidAddons) {
+      if (addon.billingCycle === "ONE_TIME") {
+        addonsTotal += addon.oneTimePrice * quantity;
+        addonsNormalAnnual += addon.oneTimePrice * quantity;
+      } else {
+        const unitMonthly = isYearly ? addon.annualMonthlyPrice : addon.monthlyPrice;
+        addonsMonthlyTotal += unitMonthly * quantity;
+        addonsTotal += (isYearly ? unitMonthly * 12 : unitMonthly) * quantity;
+        addonsNormalAnnual += addon.monthlyPrice * 12 * quantity;
+      }
+    }
 
     const subtotal = planTotal + addonsTotal;
     const taxRate = 0.20; // %20 KDV
     const taxAmount = Math.round(subtotal * taxRate * 100) / 100;
     const totalWithTax = Math.round((subtotal + taxAmount) * 100) / 100;
 
-    // Yıllık tasarruf hesabı
-    const monthlyNormalAnnual =
-      (activePlan.monthlyPrice +
-        selectedAddons.reduce((s, a) => s + a.monthlyPrice, 0)) *
-      12;
-    const savingsAmount = isYearly ? monthlyNormalAnnual - subtotal : 0;
+    const monthlyNormalAnnual = activePlan.monthlyPrice * 12 + addonsNormalAnnual;
+    const savingsAmount = isYearly ? Math.max(0, monthlyNormalAnnual - subtotal) : 0;
 
     return {
       isYearly,
@@ -117,13 +151,30 @@ export function ProductPricingCheckout({ product }: Props) {
       savingsAmount,
       currency: activePlan.currency || "TRY",
     };
-  }, [activePlan, billingCycle, selectedAddons]);
+  }, [activePlan, billingCycle, selectedPaidAddons]);
 
-  // Eklenti Ekle / Çıkar
-  const toggleAddon = (key: string) => {
-    setSelectedAddonKeys((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-    );
+  const toggleAddon = (addonId: string) => {
+    setAddonQuantities((prev) => {
+      const current = prev[addonId] || 0;
+      if (current > 0) {
+        const next = { ...prev };
+        delete next[addonId];
+        return next;
+      }
+      return { ...prev, [addonId]: 1 };
+    });
+  };
+
+  const adjustAddonQuantity = (addonId: string, delta: number) => {
+    setAddonQuantities((prev) => {
+      const nextQty = Math.max(0, (prev[addonId] || 0) + delta);
+      if (nextQty === 0) {
+        const next = { ...prev };
+        delete next[addonId];
+        return next;
+      }
+      return { ...prev, [addonId]: nextQty };
+    });
   };
 
   // 3. Checkout API Route Tetikleme (app/api/checkout/route.ts)
@@ -139,7 +190,13 @@ export function ProductPricingCheckout({ product }: Props) {
         planId: activePlan.id,
         planTier: activePlan.tier,
         billingCycle,
-        selectedAddonKeys,
+        selectedAddonKeys: selectedPaidAddons.map((x) => x.addon.slug),
+        selectedAddonItems: selectedPaidAddons.map((x) => ({
+          addonId: x.addon.id,
+          slug: x.addon.slug,
+          featureKey: x.addon.featureKey,
+          quantity: x.quantity,
+        })),
         customer: {
           fullName: formData.fullName,
           email: formData.email,
@@ -427,62 +484,129 @@ export function ProductPricingCheckout({ product }: Props) {
               <h3 className="text-lg font-bold text-white">
                 Modüler Eklentiler & Kapasite Artışı
               </h3>
+              <h3 className="text-base sm:text-lg font-bold text-white">
+                İhtiyacınıza Göre Ek Modül ve Kota Ekleyin
+              </h3>
               <p className="text-xs sm:text-sm text-slate-400">
-                Şirketinizin ihtiyaç duyduğu ek lisans ve servisleri sepetinize ekleyin.
+                Seçili planınıza ücretsiz dahil modüller otomatik kilitlenir; dilediğiniz ek modül ve adetli kotayı anında ekleyebilirsiniz.
               </p>
             </div>
           </div>
 
           <div className="space-y-3.5 mt-6">
-            {product.addons.map((addon) => {
-              const isChecked = selectedAddonKeys.includes(addon.key);
-              const price =
-                billingCycle === "YEARLY"
-                  ? addon.yearlyPrice
-                  : addon.monthlyPrice;
+            {effectiveAddons.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
+                Bu ürün için şu an tanımlı ek modül veya kota bulunmuyor.
+              </div>
+            ) : (
+              effectiveAddons.map((addon) => {
+                const isIncluded = addon.includedInPlanIds.includes(activePlan.id);
+                const qty = addonQuantities[addon.id] || 0;
+                const isChecked = isIncluded || qty > 0;
+                const isQuantifiable = addon.type === "QUOTA" || addon.type === "CREDIT";
+                const displayPrice =
+                  addon.billingCycle === "ONE_TIME"
+                    ? addon.oneTimePrice
+                    : billingCycle === "YEARLY"
+                      ? addon.annualMonthlyPrice
+                      : addon.monthlyPrice;
 
-              return (
-                <div
-                  key={addon.id}
-                  onClick={() => toggleAddon(addon.key)}
-                  className={`flex items-center justify-between p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
-                    isChecked
-                      ? "bg-indigo-950/40 border-indigo-500/80 shadow-md shadow-indigo-950/50"
-                      : "bg-slate-950/40 border-slate-800/80 hover:border-slate-700"
-                  }`}
-                >
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`w-5 h-5 mt-0.5 rounded-lg border flex items-center justify-center transition-colors ${
-                        isChecked
-                          ? "bg-indigo-600 border-indigo-500 text-white"
-                          : "border-slate-700 bg-slate-900"
-                      }`}
-                    >
-                      {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                return (
+                  <div
+                    key={addon.id}
+                    onClick={() => {
+                      if (isIncluded) return;
+                      if (!isQuantifiable) toggleAddon(addon.id);
+                      else if (qty === 0) adjustAddonQuantity(addon.id, 1);
+                    }}
+                    className={`flex items-center justify-between p-4 rounded-2xl border transition-all duration-200 ${
+                      isIncluded
+                        ? "bg-emerald-950/20 border-emerald-500/40 cursor-default"
+                        : isChecked
+                          ? "bg-indigo-950/40 border-indigo-500/80 shadow-md shadow-indigo-950/50 cursor-pointer"
+                          : "bg-slate-950/40 border-slate-800/80 hover:border-slate-700 cursor-pointer"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <div
+                        className={`w-5 h-5 mt-0.5 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
+                          isIncluded
+                            ? "bg-emerald-500 border-emerald-400 text-slate-950"
+                            : isChecked
+                              ? "bg-indigo-600 border-indigo-500 text-white"
+                              : "border-slate-700 bg-slate-900"
+                        }`}
+                      >
+                        {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-sm font-semibold text-white">
+                            {addon.name}
+                          </h4>
+                          <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
+                            {addon.unitLabel}
+                          </span>
+                          {isIncluded && (
+                            <span className="rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2.5 py-0.5 text-[10px] font-mono font-bold text-emerald-300">
+                              Planınıza Dahil ✓
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          {addon.description}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-sm font-semibold text-white">
-                        {addon.title}
-                      </h4>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        {addon.description}
-                      </p>
+
+                    <div className="flex items-center gap-3 shrink-0 ml-4">
+                      {!isIncluded && isQuantifiable && (
+                        <div
+                          className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-1.5 py-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => adjustAddonQuantity(addon.id, -1)}
+                            className="w-6 h-6 rounded-lg bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <span className="w-6 text-center text-xs font-mono font-bold text-white">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => adjustAddonQuantity(addon.id, 1)}
+                            className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-500 cursor-pointer"
+                          >
+                            +
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="text-right min-w-[90px]">
+                        {isIncluded ? (
+                          <span className="text-xs font-mono font-bold text-emerald-400">
+                            Ücretsiz
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-sm font-bold text-white block">
+                              +{displayPrice.toLocaleString("tr-TR")}{" "}
+                              {activePlan.currency}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              {addon.billingCycle === "ONE_TIME" ? "tek seferlik" : "/ay"}
+                            </span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-
-                  <div className="text-right shrink-0 ml-4">
-                    <span className="text-sm font-bold text-white block">
-                      +{price.toLocaleString("tr-TR")}{" "}
-                      {activePlan.currency}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      /{billingCycle === "YEARLY" ? "ay" : "ay"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
 
@@ -510,23 +634,25 @@ export function ProductPricingCheckout({ product }: Props) {
                 </span>
               </div>
 
-              {selectedAddons.length > 0 && (
+              {selectedPaidAddons.length > 0 && (
                 <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
                   <span className="text-xs text-slate-500 uppercase tracking-wide block">
-                    Seçilen Eklentiler:
+                    Seçilen Ek Modül & Kotalar:
                   </span>
-                  {selectedAddons.map((addon) => {
+                  {selectedPaidAddons.map(({ addon, quantity }) => {
                     const addonCost =
-                      billingCycle === "YEARLY"
-                        ? addon.yearlyPrice * 12
-                        : addon.monthlyPrice;
+                      addon.billingCycle === "ONE_TIME"
+                        ? addon.oneTimePrice * quantity
+                        : (billingCycle === "YEARLY"
+                            ? addon.annualMonthlyPrice * 12
+                            : addon.monthlyPrice) * quantity;
                     return (
                       <div
                         key={addon.id}
                         className="flex justify-between text-xs text-slate-400 pl-2"
                       >
-                        <span className="truncate max-w-[200px]">
-                          • {addon.title}
+                        <span className="truncate max-w-[210px]">
+                          • {addon.name} {quantity > 1 ? `×${quantity}` : ""}
                         </span>
                         <span className="font-medium text-slate-300">
                           +{addonCost.toLocaleString("tr-TR")}{" "}

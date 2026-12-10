@@ -6,6 +6,7 @@ import { connectMongoDB } from "@/lib/mongodb";
 import { Subscription as MongoSubscription } from "@/models/Subscription";
 import { Product as MongoProduct } from "@/models/Product";
 import { getProductBySlug } from "@/lib/services/product-service";
+import { getUserEntitlementSummary } from "@/lib/services/entitlement-service";
 import jwt from "jsonwebtoken";
 
 /**
@@ -114,14 +115,24 @@ export async function GET(req: Request) {
       }
     }
 
+    // 3b. Güncel Merkezi Yetki (features & quotas) Özetini Çek
+    const resolvedSlug = targetSlug || product?.slug || "";
+    const entitlementSummary = resolvedSlug
+      ? await getUserEntitlementSummary(session.user.id, session.user.email, resolvedSlug)
+      : null;
+
     // 4. Şifreli SSO Biletini (JWT) Üret
     const ssoPayload = {
       nexaUserId: session.user.id,
       email: session.user.email,
       name: session.user.name || session.user.email,
-      productSlug: targetSlug || product?.slug,
+      productSlug: resolvedSlug,
       productTitle: product?.title || targetSlug,
       planType: planType,
+      planId: entitlementSummary?.planId || undefined,
+      tenantId: entitlementSummary?.tenantId || undefined,
+      features: entitlementSummary?.features || [],
+      quotas: entitlementSummary?.quotas || {},
       role: session.user.role || "customer",
       timestamp: Date.now(),
       iss: "https://nxa.com.tr",

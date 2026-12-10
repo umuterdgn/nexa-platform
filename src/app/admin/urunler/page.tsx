@@ -31,6 +31,8 @@ export default async function AdminProductsPage() {
       isActive: p.isActive,
       ssoUrl: p.ssoUrl || "",
       panelUrl: p.panelUrl || p.ssoUrl || "",
+      webhookSyncUrl: (p as any).webhookSyncUrl || "",
+      webhookSecret: (p as any).webhookSecret || "",
       features: (p.features || []).map((f) => (typeof f === "string" ? f : f.title)),
       plans: p.plans || [],
       price: basicPlan ? Number(basicPlan.monthlyPrice) : 0,

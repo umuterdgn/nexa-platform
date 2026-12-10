@@ -88,6 +88,41 @@ const inputClass =
     const [seoTitle, setSeoTitle] = useState(initialProduct?.seoTitle || "");
     const [seoDescription, setSeoDescription] = useState(initialProduct?.seoDescription || "");
 
+    // Webhook Entitlement Sync State
+    const [webhookSyncUrl, setWebhookSyncUrl] = useState(initialProduct?.webhookSyncUrl || "");
+    const [webhookSecret, setWebhookSecret] = useState(initialProduct?.webhookSecret || "");
+    const [testingSync, setTestingSync] = useState(false);
+    const [syncResult, setSyncResult] = useState<{ ok: boolean; msg: string } | null>(null);
+
+    const handleTestSync = async () => {
+      if (!webhookSyncUrl) {
+        setSyncResult({ ok: false, msg: "Önce hedef SaaS webhookSyncUrl adresini girin." });
+        return;
+      }
+      setTestingSync(true);
+      setSyncResult(null);
+      try {
+        const res = await fetch("/api/admin/products/test-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            webhookSyncUrl,
+            webhookSecret,
+            productSlug: slug || initialProduct?.slug || "nexa-erp",
+          }),
+        });
+        const data = await res.json();
+        setSyncResult({
+          ok: Boolean(data.success),
+          msg: data.message || data.error || "Test tamamlandı.",
+        });
+      } catch (err: any) {
+        setSyncResult({ ok: false, msg: err?.message || "Bağlantı hatası." });
+      } finally {
+        setTestingSync(false);
+      }
+    };
+
     const isQuoteBased = pricingType === "QUOTE_BASED";
 
     // Otomatik slug ve SEO önerisi
@@ -128,9 +163,12 @@ const inputClass =
           method: initialProduct ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            id: initialProduct?.id || initialProduct?._id,
             title,
             slug,
             ssoUrl,
+            webhookSyncUrl: webhookSyncUrl || undefined,
+            webhookSecret: webhookSecret || undefined,
             description,
             tagline,
             category,
@@ -475,6 +513,61 @@ const inputClass =
           )}
         </div>
 
+        {/* 9. MERKEZİ YETKİ & WEBHOOK SYNC (PROVISIONING) */}
+        <div className="border border-cyan-500/20 rounded-2xl bg-slate-950/60 p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400">
+                Hedef SaaS Yetki Senkronizasyonu (Webhook Sync)
+              </span>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                PayTR ödemesi onaylandığında plan ve ek özellikler bu adrese HMAC-SHA256 imzalı POST ile aktarılır.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleTestSync}
+              disabled={testingSync}
+              className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50 transition cursor-pointer shrink-0"
+            >
+              {testingSync ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+              <span>{testingSync ? "Gönderiliyor..." : "Test Sync Gönder"}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label="Webhook Sync URL" hint="Hedef SaaS endpoint">
+              <input
+                value={webhookSyncUrl}
+                onChange={(e) => setWebhookSyncUrl(e.target.value)}
+                className={inputClass}
+                placeholder="https://nxerp.com.tr/api/internal/entitlements/sync"
+              />
+            </Field>
+            <Field label="Webhook Secret (HMAC-SHA256)" hint="x-nexa-signature anahtarı">
+              <input
+                type="password"
+                value={webhookSecret}
+                onChange={(e) => setWebhookSecret(e.target.value)}
+                className={inputClass}
+                placeholder="whsec_..."
+              />
+            </Field>
+          </div>
+
+          {syncResult && (
+            <div
+              className={`rounded-xl px-4 py-2.5 text-xs font-mono border ${
+                syncResult.ok
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+              }`}
+            >
+              {syncResult.msg}
+            </div>
+          )}
+        </div>
+
         {/* GÖNDER BUTONU */}
         <button
           type="submit"
@@ -484,11 +577,11 @@ const inputClass =
           {loading ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
-              <span>Prisma Veritabanına Yazılıyor...</span>
+              <span>Veritabanına Yazılıyor...</span>
             </>
           ) : (
             <>
-              <span>{initialProduct ? "Değişiklikleri Prisma'ya Kaydet" : "Ürünü ve SSO Entegrasyonunu Prisma'ya Kaydet"}</span>
+              <span>{initialProduct ? "Değişiklikleri Kaydet" : "Ürünü ve Entegrasyonu Kaydet"}</span>
               <ArrowRight className="w-4 h-4" />
             </>
           )}

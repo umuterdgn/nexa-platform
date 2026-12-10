@@ -79,6 +79,8 @@ function mapMongoProductToDetail(
     ssoUrl: dbProduct.ssoUrl || dbProduct.panelUrl || undefined,
     panelUrl: dbProduct.panelUrl || dbProduct.ssoUrl || undefined,
     provisioningApiUrl: dbProduct.provisioningApiUrl || undefined,
+    webhookSyncUrl: dbProduct.webhookSyncUrl || undefined,
+    webhookSecret: dbProduct.webhookSecret || undefined,
     heroMetrics:
       Array.isArray(dbProduct.heroMetrics) && dbProduct.heroMetrics.length > 0
         ? dbProduct.heroMetrics

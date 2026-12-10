@@ -12,6 +12,7 @@ import {
   PlusCircle,
   Activity,
   Briefcase,
+  Puzzle,
 } from "lucide-react";
 
 export default async function AdminLayout({
@@ -44,6 +45,11 @@ export default async function AdminLayout({
       href: "/admin/urunler",
       label: "Ürün Kataloğu & Paketler",
       icon: <ShoppingBag size={18} />,
+    },
+    {
+      href: "/admin/ek-ozellikler",
+      label: "Ek Özellikler (Add-ons)",
+      icon: <Puzzle size={18} />,
     },
     {
       href: "/admin/portfoy",

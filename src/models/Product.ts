@@ -67,6 +67,8 @@ export interface IProductDocument {
   panelUrl?: string;
   ssoUrl?: string;
   provisioningApiUrl?: string;
+  webhookSyncUrl?: string;
+  webhookSecret?: string;
   features?: string[];
   featureDetails?: IProductFeatureDetail[];
   heroMetrics?: IProductHeroMetric[];
@@ -167,6 +169,8 @@ const ProductSchema = new Schema<IProductDocument>(
     panelUrl: { type: String },
     ssoUrl: { type: String },
     provisioningApiUrl: { type: String },
+    webhookSyncUrl: { type: String },
+    webhookSecret: { type: String },
     features: { type: [String], default: [] },
     featureDetails: {
       type: [

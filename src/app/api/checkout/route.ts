@@ -1,51 +1,80 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getProductBySlug, calculateOrderTotals } from "@/lib/services/product-service";
+import { connectMongoDB } from "@/lib/mongodb";
+import { CheckoutOrder } from "@/models/CheckoutOrder";
+import { getProductBySlug } from "@/lib/services/product-service";
+import { getAddonsForProduct } from "@/lib/services/entitlement-service";
 import { createPaytrToken, buildUserBasket } from "@/lib/paytr";
-import type { CheckoutPayload, CheckoutResponse } from "@/types/saas";
+import type { CheckoutResponse } from "@/types/saas";
 
 export const dynamic = "force-dynamic";
 
+interface IncomingAddonSelection {
+  addonId?: string;
+  slug?: string;
+  featureKey?: string;
+  quantity?: number;
+}
+
 /**
- * B2B SaaS Checkout API Uç Noktası
+ * B2B SaaS & Add-on Upsell Checkout API
  * POST /api/checkout
- * 
- * 1. Müşteri e-posta doğrulamasını kontrol eder (Doğrulanmamış hesapları engeller).
- * 2. Sepet verilerini sunucu tarafında güvenle hesaplar (fiyat manipülasyonunu engeller).
- * 3. Prisma veritabanına PENDING siparişi yazar.
- * 4. PayTR API'sinden iframe token'ı alır ve ödeme yönlendirme URL'ini üretir.
+ *
+ * Hem tam plan + ek özellik satın alımını hem de `/odeme?product=...&addon=...&tenantId=...`
+ * üzerinden gelen yalnızca ek özellik (upsell) satın alımlarını sunucu tarafında doğrular,
+ * MongoDB `checkout_orders` kaydını oluşturur ve PayTR 3D Secure token üretir.
  */
 export async function POST(req: Request) {
   try {
-    const body: CheckoutPayload = await req.json();
+    const session = await getServerSession(authOptions);
+    const body = await req.json();
     const {
       productSlug,
       planTier,
-      billingCycle,
+      planId,
+      billingCycle = "YEARLY",
       selectedAddonKeys = [],
+      selectedAddonItems = [] as IncomingAddonSelection[],
+      isAddonOnly = false,
+      tenantId: incomingTenantId,
       customer,
     } = body;
 
-    // 1. Temel Girdi Doğrulaması (Validation)
-    if (!productSlug || !planTier || !customer?.email || !customer?.companyName) {
+    const emailTrimmed = String(customer?.email || session?.user?.email || "")
+      .toLowerCase()
+      .trim();
+    const fullName = String(
+      customer?.fullName || session?.user?.name || customer?.companyName || "Kurumsal Müşteri",
+    ).trim();
+    const companyName = String(customer?.companyName || fullName).trim();
+
+    if (!productSlug || !emailTrimmed) {
       return NextResponse.json(
         {
           success: false,
-          message: "Lütfen gerekli tüm firma ve paket bilgilerini eksiksiz doldurunuz.",
+          message: "Lütfen ürün ve e-posta bilgilerini eksiksiz doldurunuz.",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const emailTrimmed = customer.email.toLowerCase().trim();
+    if (!isAddonOnly && !planTier && !planId) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Lütfen bir lisans paketi seçiniz.",
+        },
+        { status: 400 },
+      );
+    }
 
-    // 2. Müşteri Mail Doğrulaması Kontrolü (Email Verification Check)
-    // Eğer kullanıcı kayıtlı ise ve e-postası doğrulanmamışsa ödeme adımını engelle
+    // E-posta doğrulama kontrolü (mevcut akış korunur)
     try {
       const existingUser = await (prisma as any).user?.findUnique({
         where: { email: emailTrimmed },
       });
-
       if (existingUser && existingUser.isVerified === false) {
         return NextResponse.json(
           {
@@ -53,169 +82,297 @@ export async function POST(req: Request) {
             unverified: true,
             email: emailTrimmed,
             message:
-              "E-posta adresiniz henüz doğrulanmamış. Lütfen gelen kutunuza gönderilen 6 haneli kodu veya aktivasyon linkini onaylayın.",
+              "E-posta adresiniz henüz doğrulanmamış. Lütfen gelen kutunuza gönderilen aktivasyon kodunu onaylayın.",
           },
-          { status: 403 }
+          { status: 403 },
         );
       }
-    } catch (uErr) {
-      console.warn("[Checkout API] Kullanıcı doğrulama kontrol uyarısı:", uErr);
+    } catch {
+      // Devam et
     }
 
-    // 3. Ürünü ve Seçilen Lisans Paketini Getir
+    // Ürünü ve MongoDB'deki bağlı ek özellikleri getir
     const product = await getProductBySlug(productSlug);
     if (!product) {
       return NextResponse.json(
         { success: false, message: "İlgili B2B SaaS ürünü vitrinde bulunamadı." },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
-    const plan = product.plans.find((p) => p.tier === planTier);
-    if (!plan) {
+    const catalogAddons = await getAddonsForProduct(product.slug);
+
+    const plan = !isAddonOnly
+      ? product.plans.find((p) => (planId && p.id === planId) || p.tier === planTier) ||
+        product.plans[0]
+      : null;
+
+    if (!isAddonOnly && !plan) {
       return NextResponse.json(
         { success: false, message: "Seçilen lisans paketi geçersiz." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Seçilen Eklentileri Doğrula
-    const selectedAddons = product.addons.filter((addon) =>
-      selectedAddonKeys.includes(addon.key)
-    );
+    const isYearly = billingCycle === "YEARLY";
 
-    // 4. Sunucu Tarafı Güvenli Tutar Hesaplama (Fiyat Manipülasyonunu Önleme)
-    const orderCalculation = calculateOrderTotals({
-      plan,
-      cycle: billingCycle,
-      selectedAddons,
-    });
+    // Seçilen ek özellikleri doğrula (hem yeni adetli format hem eski selectedAddonKeys desteklenir)
+    const normalizedItems: IncomingAddonSelection[] =
+      Array.isArray(selectedAddonItems) && selectedAddonItems.length > 0
+        ? selectedAddonItems
+        : (selectedAddonKeys as string[]).map((k) => ({
+            slug: k,
+            featureKey: k,
+            quantity: 1,
+          }));
 
-    const orderNumber = `NXA-ORD-${new Date().getFullYear()}-${Math.floor(
-      100000 + Math.random() * 900000
-    )}`;
+    const resolvedAddons: {
+      addonId: string;
+      slug: string;
+      name: string;
+      featureKey: string;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }[] = [];
 
-    // 5. Prisma Veritabanına PENDING Siparişi Kaydet
-    try {
-      await (prisma as any).order?.create({
-        data: {
-          orderNumber,
-          customerEmail: emailTrimmed,
-          customerName: customer.fullName || customer.companyName,
-          customerPhone: customer.phone,
-          companyName: customer.companyName,
-          taxNumber: customer.taxNumber,
-          taxOffice: customer.taxOffice,
-          billingCycle: billingCycle,
-          productId: product.id,
-          planId: plan.id,
-          selectedAddons: selectedAddons.map((a) => ({
-            key: a.key,
-            title: a.title,
-            price: billingCycle === "YEARLY" ? a.yearlyPrice * 12 : a.monthlyPrice,
-          })),
-          subtotal: orderCalculation.subtotal,
-          taxAmount: orderCalculation.taxAmount,
-          totalAmount: orderCalculation.grandTotal,
-          currency: orderCalculation.currency,
-          status: "PENDING",
-          tenantStatus: "IDLE",
-          paymentProvider: "PAYTR",
-        },
+    for (const reqItem of normalizedItems) {
+      const match = catalogAddons.find(
+        (a) =>
+          (reqItem.addonId && a.id === reqItem.addonId) ||
+          (reqItem.slug && a.slug === reqItem.slug) ||
+          (reqItem.featureKey && a.featureKey === reqItem.featureKey),
+      );
+      if (!match) continue;
+
+      // Seçilen planda ücretsiz dahilse ücretlendirme yapma
+      if (plan && match.includedInPlanIds.includes(plan.id)) {
+        continue;
+      }
+
+      const qty = Math.max(1, Number(reqItem.quantity || 1));
+      let unitPrice = 0;
+      if (match.billingCycle === "ONE_TIME") {
+        unitPrice = match.oneTimePrice;
+      } else {
+        unitPrice = isYearly ? match.annualMonthlyPrice * 12 : match.monthlyPrice;
+      }
+
+      resolvedAddons.push({
+        addonId: match.id,
+        slug: match.slug,
+        name: match.name,
+        featureKey: match.featureKey,
+        quantity: qty,
+        unitPrice,
+        totalPrice: Math.round(unitPrice * qty * 100) / 100,
       });
-      console.log(`[Checkout API] Prisma Order başarıyla oluşturuldu: ${orderNumber}`);
-    } catch (dbError) {
-      console.warn(`[Checkout API] Prisma Order kaydı uyarısı (Dev Modu):`, dbError);
     }
 
-    // 6. PayTR API İframe Token Üretimi
+    if (isAddonOnly && resolvedAddons.length === 0) {
+      return NextResponse.json(
+        { success: false, message: "Satın alınacak geçerli bir ek özellik bulunamadı." },
+        { status: 400 },
+      );
+    }
+
+    const planTotal = plan
+      ? isYearly
+        ? plan.yearlyPrice * 12
+        : plan.monthlyPrice
+      : 0;
+    const addonsTotal = resolvedAddons.reduce((s, a) => s + a.totalPrice, 0);
+    const subtotal = Math.round((planTotal + addonsTotal) * 100) / 100;
+    const taxAmount = Math.round(subtotal * 0.2 * 100) / 100;
+    const grandTotal = Math.round((subtotal + taxAmount) * 100) / 100;
+
+    const orderNumber = `NXA-ORD-${new Date().getFullYear()}-${Math.floor(
+      100000 + Math.random() * 900000,
+    )}`;
+
+    const resolvedTenantId =
+      String(incomingTenantId || "").trim() ||
+      String(customer?.subdomainPrefix || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]/g, "") ||
+      `tenant_${emailTrimmed.split("@")[0].replace(/[^a-z0-9]/g, "")}`;
+
+    // 1. MongoDB CheckoutOrder kaydı (Central Entitlement Provisioning kaynağı)
+    try {
+      await connectMongoDB();
+      await CheckoutOrder.create({
+        orderNumber,
+        userId: session?.user?.id || emailTrimmed,
+        tenantId: resolvedTenantId,
+        customerEmail: emailTrimmed,
+        customerName: fullName,
+        customerPhone: customer?.phone || undefined,
+        companyName,
+        productSlug: product.slug,
+        productTitle: product.title,
+        planId: plan?.id || undefined,
+        planTier: plan?.tier || undefined,
+        billingCycle: isAddonOnly
+          ? resolvedAddons.every((a) => {
+              const def = catalogAddons.find((c) => c.id === a.addonId);
+              return def?.billingCycle === "ONE_TIME";
+            })
+            ? "ONE_TIME"
+            : isYearly
+              ? "YEARLY"
+              : "MONTHLY"
+          : isYearly
+            ? "YEARLY"
+            : "MONTHLY",
+        isAddonOnly: Boolean(isAddonOnly),
+        selectedAddons: resolvedAddons,
+        subtotal,
+        taxAmount,
+        totalAmount: grandTotal,
+        currency: plan?.currency || "TRY",
+        status: "PENDING",
+      });
+    } catch (mongoErr) {
+      console.warn("[Checkout API] MongoDB CheckoutOrder kayıt uyarısı:", mongoErr);
+    }
+
+    // 2. Mevcut Prisma Order kaydı (geriye dönük uyumluluk)
+    if (!isAddonOnly && plan) {
+      try {
+        await (prisma as any).order?.create({
+          data: {
+            orderNumber,
+            customerEmail: emailTrimmed,
+            customerName: fullName,
+            customerPhone: customer?.phone,
+            companyName,
+            taxNumber: customer?.taxNumber,
+            taxOffice: customer?.taxOffice,
+            billingCycle,
+            productId: product.id,
+            planId: plan.id,
+            selectedAddons: resolvedAddons.map((a) => ({
+              key: a.featureKey,
+              title: a.name,
+              price: a.totalPrice,
+            })),
+            subtotal,
+            taxAmount,
+            totalAmount: grandTotal,
+            currency: plan.currency || "TRY",
+            status: "PENDING",
+            tenantStatus: "IDLE",
+            paymentProvider: "PAYTR",
+          },
+        });
+      } catch {
+        // Opsiyonel
+      }
+    }
+
+    // 3. PayTR API İframe Token Üretimi
     const merchantId = process.env.PAYTR_MERCHANT_ID || "TEST_MERCHANT_ID";
     const merchantKey = process.env.PAYTR_MERCHANT_KEY || "TEST_MERCHANT_KEY";
     const merchantSalt = process.env.PAYTR_MERCHANT_SALT || "TEST_MERCHANT_SALT";
 
     const userIp = req.headers.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
-    const paymentAmountKurus = Math.round(orderCalculation.grandTotal * 100);
+    const paymentAmountKurus = Math.round(grandTotal * 100);
 
-    const userBasket = buildUserBasket(
-      `${product.title} - ${plan.name} (${billingCycle})`,
-      orderCalculation.grandTotal
-    );
+    const basketTitle = isAddonOnly
+      ? `${product.title} Ek Özellik: ${resolvedAddons.map((a) => a.name).join(", ")}`
+      : `${product.title} - ${plan?.name} (${billingCycle})`;
+
+    const userBasket = buildUserBasket(basketTitle, grandTotal);
 
     let paytrToken = `paytr_token_mock_${orderNumber}_${Date.now()}`;
 
-    // Gerçek PayTR credentials varsa PayTR API'sine token isteği at
     if (
       merchantId !== "TEST_MERCHANT_ID" &&
       merchantKey !== "TEST_MERCHANT_KEY" &&
       merchantSalt !== "TEST_MERCHANT_SALT"
     ) {
       try {
-        const hashStr = `${merchantId}${userIp}${orderNumber}${emailTrimmed}${paymentAmountKurus}${userBasket}00TRY1`;
-        const calculatedToken = createPaytrToken(hashStr, merchantKey, merchantSalt);
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://nxa.com.tr";
+        const noInstallment = "0";
+        const maxInstallment = "0";
+        const currency = "TL";
+        const testMode = process.env.PAYTR_TEST_MODE || "1";
 
-        const formData = new URLSearchParams();
-        formData.append("merchant_id", merchantId);
-        formData.append("user_ip", userIp);
-        formData.append("merchant_oid", orderNumber);
-        formData.append("email", emailTrimmed);
-        formData.append("payment_amount", paymentAmountKurus.toString());
-        formData.append("paytr_token", calculatedToken);
-        formData.append("user_basket", userBasket);
-        formData.append("debug_on", "1");
-        formData.append("no_installment", "0");
-        formData.append("max_installment", "12");
-        formData.append("user_name", customer.fullName || customer.companyName);
-        formData.append("user_address", customer.taxOffice || "Türkiye");
-        formData.append("user_phone", customer.phone || "05555555555");
-        formData.append("merchant_ok_url", `${appUrl}/profil?odeme=basarili&orderNumber=${orderNumber}`);
-        formData.append("merchant_fail_url", `${appUrl}/checkout?orderNumber=${orderNumber}&hata=1`);
-        formData.append("timeout_limit", "30");
-        formData.append("currency", "TL");
-        formData.append("test_mode", "1");
+        const hashStr =
+          merchantId +
+          userIp +
+          orderNumber +
+          emailTrimmed +
+          String(paymentAmountKurus) +
+          userBasket +
+          noInstallment +
+          maxInstallment +
+          currency +
+          testMode;
+
+        const tokenSignature = createPaytrToken(hashStr, merchantKey, merchantSalt);
+        const baseUrl = process.env.NEXTAUTH_URL || "https://nxa.com.tr";
+
+        const formBody = new URLSearchParams({
+          merchant_id: merchantId,
+          user_ip: userIp,
+          merchant_oid: orderNumber,
+          email: emailTrimmed,
+          payment_amount: String(paymentAmountKurus),
+          paytr_token: tokenSignature,
+          user_basket: userBasket,
+          debug_on: testMode,
+          test_mode: testMode,
+          no_installment: noInstallment,
+          max_installment: maxInstallment,
+          currency,
+          user_name: fullName,
+          user_address: companyName,
+          user_phone: customer?.phone || "05555555555",
+          merchant_ok_url: `${baseUrl}/profil?odeme=basarili&order=${orderNumber}`,
+          merchant_fail_url: `${baseUrl}/checkout?order=${orderNumber}&odeme=basarisiz`,
+          timeout_limit: "30",
+          lang: "tr",
+        });
 
         const paytrRes = await fetch("https://www.paytr.com/odeme/api/get-token", {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: formData.toString(),
+          body: formBody.toString(),
         });
-
-        const paytrData = await paytrRes.json();
-        if (paytrData.status === "success" && paytrData.token) {
-          paytrToken = paytrData.token;
-          console.log(`[Checkout API] PayTR canlı iframe token alındı: ${paytrToken}`);
-        } else {
-          console.warn("[Checkout API] PayTR get-token yanıtı:", paytrData);
+        const paytrJson = await paytrRes.json();
+        if (paytrJson.status === "success" && paytrJson.token) {
+          paytrToken = paytrJson.token;
         }
-      } catch (pErr) {
-        console.warn("[Checkout API] PayTR token alma hatası (Fallback token devrede):", pErr);
+      } catch (paytrErr) {
+        console.warn("[Checkout API] PayTR token uyarısı:", paytrErr);
       }
     }
 
-    // 7. Ödeme Yönlendirme URL'i
-    // /checkout sayfasına tam sipariş ve ürün parametreleriyle yönlendirir
-    const paymentUrl = `/checkout?orderNumber=${orderNumber}&product=${product.slug}&plan=${plan.tier}&token=${paytrToken}`;
+    const checkoutUrl = `/checkout?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(
+      paytrToken,
+    )}&amount=${encodeURIComponent(String(grandTotal))}&product=${encodeURIComponent(product.slug)}`;
 
-    const responsePayload: CheckoutResponse = {
+    const response: CheckoutResponse = {
       success: true,
       orderNumber,
-      totalAmount: orderCalculation.grandTotal,
-      currency: orderCalculation.currency,
-      paymentUrl,
+      paymentUrl: checkoutUrl,
+      checkoutUrl,
       paymentToken: paytrToken,
-      message: "Sipariş oluşturuldu, ödeme sayfasına yönlendiriliyorsunuz.",
+      paytrToken,
+      totalAmount: grandTotal,
+      currency: plan?.currency || "TRY",
+      message: "Siparişiniz oluşturuldu, PayTR güvenli ödeme ekranına yönlendiriliyorsunuz.",
     };
 
-    return NextResponse.json(responsePayload, { status: 201 });
+    return NextResponse.json(response);
   } catch (error: any) {
     console.error("[Checkout API] Hata:", error);
     return NextResponse.json(
       {
         success: false,
-        message: "Sipariş başlatılırken bir sunucu hatası meydana geldi.",
-        error: error?.message,
+        message: error?.message || "Ödeme başlatılırken bir hata oluştu.",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

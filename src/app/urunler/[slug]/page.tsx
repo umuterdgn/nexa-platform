@@ -17,6 +17,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { getProductBySlug } from "@/lib/services/product-service";
+import { getAddonsForProduct } from "@/lib/services/entitlement-service";
 import { ProductPricingCheckout } from "./ProductPricingCheckout";
 
 interface PageProps {
@@ -99,6 +100,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
   if (!product) {
     notFound();
   }
+
+  const dbAddons = await getAddonsForProduct(product.slug);
 
   // Ürüne Özel SoftwareApplication + BreadcrumbList JSON-LD Şeması (GEO/SEO Otorite Yapısı)
   const featureList = (product.features || [])
@@ -363,8 +366,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
           </div>
         </section>
 
-        {/* SAAS PAKETLERİ, PRICING TABLE VE CHECKOUT SEPET BİLEŞENİ */}
-        <ProductPricingCheckout product={product} />
+        {/* SAAS PAKETLERİ, EK MODÜLLER VE CHECKOUT SEPET BİLEŞENİ */}
+        <ProductPricingCheckout product={product} dbAddons={dbAddons} />
 
         {/* TEKNİK GÜVENLİK VE PROVISIONING BİLGİLENDİRME BANNERI */}
         <section className="mt-20 p-8 sm:p-10 rounded-3xl bg-gradient-to-r from-slate-900 via-blue-950/40 to-slate-900 border border-cyan-500/20">

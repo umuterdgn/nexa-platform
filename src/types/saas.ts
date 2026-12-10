@@ -51,6 +51,8 @@ export interface SaaSProductDetail {
   ssoUrl?: string; // Yönetim Paneli SSO URL (Örn: https://tamvaktinde.com.tr/auth/sso)
   panelUrl?: string;
   provisioningApiUrl?: string;
+  webhookSyncUrl?: string;
+  webhookSecret?: string;
   heroMetrics?: { value: string; label: string }[];
   features: SaaSProductFeature[];
   plans: SaaSPricingPlan[];
@@ -107,7 +109,9 @@ export interface CheckoutResponse {
   totalAmount: number;
   currency: string;
   paymentUrl?: string;
+  checkoutUrl?: string;
   paymentToken?: string;
+  paytrToken?: string;
   iframeHtml?: string;
   message?: string;
 }
