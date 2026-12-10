@@ -67,7 +67,7 @@ export default async function UrunlerPage() {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1 text-xs font-mono font-medium text-cyan-400 mb-4">
             <Sparkles className="h-3.5 w-3.5" />
-            Prisma Veritabanı &bull; Canlı SaaS Vitrini
+            Canlı B2B SaaS & Kurumsal Ürün Vitrini
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">

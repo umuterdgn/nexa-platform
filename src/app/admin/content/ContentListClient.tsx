@@ -26,13 +26,15 @@ import { slugify } from "@/lib/slugify";
 
 export interface ContentItem {
   id: string;
-  type: "BLOG" | "CASE_STUDY" | "GLOSSARY";
+  type: "BLOG" | "CASE_STUDY" | "GLOSSARY" | "SOLUTION";
   title: string;
   slug: string;
+  category?: string | null;
   content: string;
   excerpt: string | null;
   metaTitle: string | null;
   metaDescription: string | null;
+  relatedProductSlug?: string | null;
   isPublished: boolean;
   coverImage: string | null;
   createdAt: string;
@@ -58,7 +60,7 @@ export function ContentListClient({
   const [formData, setFormData] = useState({
     title: "",
     slug: "",
-    type: "BLOG" as "BLOG" | "CASE_STUDY" | "GLOSSARY",
+    type: "BLOG" as "BLOG" | "CASE_STUDY" | "GLOSSARY" | "SOLUTION",
     content: "",
     excerpt: "",
     metaTitle: "",
@@ -209,13 +211,13 @@ export function ContentListClient({
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-mono text-emerald-400">
             <FileText className="h-3.5 w-3.5" />
-            Prisma ORM &bull; B2B CMS & İçerik Motoru
+            MongoDB &bull; B2B CMS, Çözümler & Bilgi Bankası Motoru
           </div>
           <h1 className="mt-2 font-display text-2xl sm:text-3xl font-extrabold text-white">
-            İçerik Yönetimi
+            İçerik Yönetimi (CMS)
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
-            Vaka incelemeleri (Case Studies), Blog yazıları ve B2B SaaS Sözlüğü içeriklerini doğrudan veritabanından yönetin.
+            50 Sektörel Çözüm, 50 Teknik Bilgi Bankası terimi, Vaka İncelemeleri ve Blog yazılarını MongoDB üzerinden yönetin.
           </p>
         </div>
 
@@ -234,19 +236,19 @@ export function ContentListClient({
         <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
           {[
             { id: "ALL", label: "Tümü" },
-            { id: "CASE_STUDY", label: "Vaka İncelemeleri" },
+            { id: "SOLUTION", label: "Sektörel Çözümler" },
+            { id: "GLOSSARY", label: "Bilgi Bankası / Sözlük" },
             { id: "BLOG", label: "Blog Yazıları" },
-            { id: "GLOSSARY", label: "Sözlük Terimleri" },
+            { id: "CASE_STUDY", label: "Vaka İncelemeleri" },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setSelectedType(tab.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                selectedType === tab.id
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${selectedType === tab.id
                   ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-semibold"
                   : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -316,13 +318,12 @@ export function ContentListClient({
                   <tr key={item.id} className="hover:bg-zinc-900/40 transition-colors group">
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-mono font-semibold ${
-                          item.type === "CASE_STUDY"
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-mono font-semibold ${item.type === "CASE_STUDY"
                             ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                             : item.type === "BLOG"
-                            ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                            : "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
-                        }`}
+                              ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                              : "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
+                          }`}
                       >
                         {item.type}
                       </span>
@@ -566,22 +567,20 @@ export function ContentListClient({
                     <button
                       type="button"
                       onClick={() => setActiveTab("write")}
-                      className={`px-3 py-1 rounded text-xs font-medium transition ${
-                        activeTab === "write"
+                      className={`px-3 py-1 rounded text-xs font-medium transition ${activeTab === "write"
                           ? "bg-zinc-800 text-white font-semibold"
                           : "text-zinc-400 hover:text-white"
-                      }`}
+                        }`}
                     >
                       Yaz
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab("preview")}
-                      className={`px-3 py-1 rounded text-xs font-medium transition ${
-                        activeTab === "preview"
+                      className={`px-3 py-1 rounded text-xs font-medium transition ${activeTab === "preview"
                           ? "bg-zinc-800 text-white font-semibold"
                           : "text-zinc-400 hover:text-white"
-                      }`}
+                        }`}
                     >
                       Önizle
                     </button>

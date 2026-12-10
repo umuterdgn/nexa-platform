@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { connectMongoDB } from "@/lib/mongodb";
 import { Subscription as MongoSubscription } from "@/models/Subscription";
 import { Product as MongoProduct } from "@/models/Product";
-import { getProductBySlug, DEFAULT_SAAS_CATALOG } from "@/lib/services/product-service";
+import { getProductBySlug } from "@/lib/services/product-service";
 import jwt from "jsonwebtoken";
 
 /**
@@ -92,7 +92,7 @@ export async function GET(req: Request) {
     }
 
     // 3. Ürün Bilgisini ve "Yönetim Paneli SSO URL" Değerini Çöz
-    const product = (targetSlug ? await getProductBySlug(targetSlug) : null) || DEFAULT_SAAS_CATALOG[targetSlug];
+    const product = targetSlug ? await getProductBySlug(targetSlug) : null;
 
     if (!product && !targetSsoUrl) {
       console.warn(`[SSO] Ürün bulunamadı: ${targetSlug || subIdParam}`);

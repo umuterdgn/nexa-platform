@@ -1,42 +1,35 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { connectMongoDB } from "@/lib/mongodb";
+import { Subscription } from "@/models/Subscription";
 
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || session.user?.role !== "admin") {
-      return NextResponse.json({ error: "Yetkisiz Erişim" }, { status: 403 });
+      return NextResponse.json({ error: "Yetkisiz işlem" }, { status: 403 });
     }
 
     const { subscriptionId } = await req.json();
-
     if (!subscriptionId) {
-      return NextResponse.json({ error: "Abonelik ID eksik" }, { status: 400 });
+      return NextResponse.json({ error: "Abonelik ID gerekli" }, { status: 400 });
     }
 
-    const updatedSub = await prisma.subscription.update({
-      where: { id: subscriptionId },
-      data: {
-        status: "expired",
-        endDate: new Date(),
-      },
+    await connectMongoDB();
+    await Subscription.findByIdAndUpdate(subscriptionId, {
+      $set: { status: "cancelled" },
     });
 
-    if (!updatedSub) {
-      return NextResponse.json(
-        { error: "Abonelik bulunamadı" },
-        { status: 404 },
-      );
-    }
+    revalidatePath("/admin");
+    revalidatePath("/admin/musteriler");
 
-    return NextResponse.json({
-      success: true,
-      message: "Abonelik iptal edildi",
-    });
-  } catch (error: any) {
-    console.error("Abonelik iptal hatası:", error);
-    return NextResponse.json({ error: "İç sunucu hatası" }, { status: 500 });
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err.message || "Abonelik iptal edilemedi." },
+      { status: 500 },
+    );
   }
 }

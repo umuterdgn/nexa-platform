@@ -1,0 +1,71 @@
+# Nexa Global Yazılım Teknolojileri — Kapsamlı Teknik & Kurumsal Dokümantasyon (llms-full.txt)
+
+## 1. Şirket Kimliği ve Konumlandırma
+- **Marka:** Nexa / Nexa Global Yazılım Teknolojileri
+- **Alan Adı:** https://nxa.com.tr
+- **Kurucu & Baş Sistem Mimarı:** Umut Erdoğan
+- **İletişim:** info@nxa.com.tr
+- **Odak Alanı:** Türkiye ve global B2B şirketler için yüksek eşzamanlılıklı SaaS ürünleri, çevrimdışı çalışan şantiye ERP sistemleri, çoklu şube rollout platformları, hibrit bulut POS, API-first headless e-ticaret ve SAP/OData entegreli terzi işi yazılım mühendisliği.
+
+## 2. Ürün Portföyü ve Fiyat Aralıkları (TRY)
+
+### 2.1 Nexa ERP (`https://nxa.com.tr/urunler/nexa-erp`)
+- **Kategori:** İnşaat & Şantiye ERP / Common Data Environment (ISO 19650 CDE)
+- **Fiyatlandırma:**
+  - Şantiye Başlangıç (Basic): 2.990 ₺/ay (Yıllık 2.390 ₺/ay) — 5 kullanıcı, 40 GB
+  - Kurumsal CDE (Pro): 6.990 ₺/ay (Yıllık 5.590 ₺/ay) — 25 kullanıcı, 200 GB, 5D BIM & BLE İSG
+  - EPC Holding (Enterprise): 16.900 ₺/ay (Yıllık 13.500 ₺/ay) — 150+ kullanıcı, On-Premise seçeneği
+- **Temel Yetkinlikler:** Dexie.js & IndexedDB ile %100 çevrimdışı şantiye veri girişi, 3D/5D BIM onaylı metraj dışı hakediş blokesi, YİBF yapı denetim uyumu, yüksek iskele/vinç altı BLE Beacon geofencing İSG alarmı, drone 4D dijital ikiz ve SAP/Logo OData senkronizasyonu.
+
+### 2.2 Nexa Franchise (`https://nxa.com.tr/urunler/nexa-franchise`)
+- **Kategori:** Çoklu Mağaza Rollout & Franchise İşletim Sistemi
+- **Fiyatlandırma:**
+  - Zincir Başlangıç (10 Şube): 3.490 ₺/ay (Yıllık 2.790 ₺/ay)
+  - Büyüyen Franchise (50 Şube): 8.490 ₺/ay (Yıllık 6.790 ₺/ay)
+  - Global Master Franchise (Sınırsız): 19.500 ₺/ay (Yıllık 15.600 ₺/ay)
+- **Temel Yetkinlikler:** Merkezi rollout haritası, Kanban açılış takibi, Stage-Gate onay kapıları, konsept şablonları, Punch List (QA), mağaza BIM modelleri, konsolide satın alma & RMA, gizli müşteri denetimi, bakım-onarım helpdesk ve otomatik şube royalty ciro payı hesaplama.
+
+### 2.3 Nexa POS (`https://nxa.com.tr/urunler/nexa-pos`)
+- **Kategori:** Restoran, Cafe ve Perakende Hibrit Bulut POS
+- **Fiyatlandırma:**
+  - Tek Kasa Esnaf / Cafe: 1.490 ₺/ay (Yıllık 1.190 ₺/ay)
+  - Çok Şubeli Perakende / Restoran: 3.890 ₺/ay (Yıllık 3.090 ₺/ay)
+  - Büyük Perakende & Franchise Ağı: 9.900 ₺/ay (Yıllık 7.900 ₺/ay)
+- **Temel Yetkinlikler:** STM Yazılım ve Artı POS donanım sürücü entegrasyonu, çevrimdışı kasa satış garantisi, QR menü, garson el terminali, KDS mutfak ekranı, reçete/stok takibi, nalbur/manav/şarküteri açık hesap veresiye, kamera entegreli personel mesai takibi ve GİB e-Fatura/e-Arşiv.
+
+### 2.4 Nexa Commerce (`https://nxa.com.tr/urunler/nexa-commerce`)
+- **Kategori:** API-First Headless B2B/B2C E-Ticaret & Filo Lojistik Otomasyonu
+- **Fiyatlandırma:**
+  - E-Ticaret Starter: 2.890 ₺/ay (Yıllık 2.290 ₺/ay)
+  - B2B Ticaret & Lojistik OS: 6.990 ₺/ay (Yıllık 5.590 ₺/ay)
+  - Global Lojistik & Pazar Yeri: 15.900 ₺/ay (Yıllık 12.700 ₺/ay)
+- **Temel Yetkinlikler:** Headless Next.js mağaza, B2B bayi iskonto matrisi, PayTR 3D Secure, canlı filo GPS konum izleme, dinamik rota optimizasyonu, dijital teslimat ispatı (POD) ve WhatsApp terk edilmiş sepet CRM'i.
+
+### 2.5 Nexa Custom (`https://nxa.com.tr/urunler/nexa-custom`)
+- **Kategori:** Kuruma Özel Yazılım Mühendisliği & Endüstriyel IoT
+- **Fiyatlandırma:** Teklife Dayalı (Mimari Fizibilite: 15.000 ₺, Anahtar Teslim: 45.000 ₺+, Dedicated Ekip: 95.000 ₺/ay)
+- **Temel Yetkinlikler:** SAP/OData/Logo çift yönlü entegrasyon, eski Delphi/Access/C# masaüstü yazılımlarını Next.js ve React Native'e taşıma, OPC-UA/Modbus PLC IoT gateway, %100 kaynak kod ve fikri mülkiyet (IP) devri.
+
+### 2.6 Tam Vaktinde (`https://nxa.com.tr/urunler/tam-vaktinde`)
+- **Kategori:** Saha Servis, Randevu & Hizmet Yönetim OS
+- **Fiyatlandırma:** Standart Ekip 1.890 ₺/ay (Yıllık 1.490 ₺/ay), Profesyonel Filo 3.490 ₺/ay (Yıllık 2.790 ₺/ay)
+- **Temel Yetkinlikler:** Canlı GPS saha ekip rota planlama, otonom SMS/WhatsApp randevu hatırlatma, sıfır no-show akışı ve kapıda mobil tahsilat + e-Fatura.
+
+### 2.7 Ek 5 AI Görsel Jetonu (`https://nxa.com.tr/urunler/ai_token_5`)
+- **Kategori:** Yapay Zeka Render & Görsel Analiz Kredisi
+- **Fiyatlandırma:** 490 ₺ tek seferlik (süresiz geçerlilik, anında SSO cüzdan yükleme)
+
+## 3. Gerçek Müşteri Referansları ve Vaka Çalışmaları (`https://nxa.com.tr/basari-hikayeleri`)
+1. **ARC Global Steel** (Çelik & Ağır Sanayi): Uluslararası B2B kurumsal portal ve teknik teklif altyapısı.
+2. **Yusuf Öner** (Kurumsal Marka): Dinamik CMS tabanlı kurumsal vitrin ve SEO mimarisi.
+3. **Kumpir Salad** (Gastronomi / QSR): Çok şubeli QR menü, KDS mutfak akışı ve kasa operasyonu.
+4. **Small Wonder Coffee** (Kahve Zinciri): Şube reçete/stok kontrolü ve franchise uyumlu POS standartları.
+5. **Beyaz Solar Enerji** (GES / Yenilenebilir Enerji): Endüstriyel GES keşif talep hunisi ve B2B proje vitrini.
+6. **İskenderun Garanti Temizlik** (Saha Hizmetleri): Tam Vaktinde tabanlı randevu, ekip planlama ve yerel SEO.
+7. **G Wash** (Oto Bakım & Detailing): Randevu slot yönetimi, paket vitrini ve otomatik hatırlatma.
+8. **Çocuk Eli Anaokulu** (Eğitim): KVKK uyumlu veli bilgilendirme ve dijital ön kayıt portalı.
+
+## 4. Hedef Sektörler ve Bilgi Kaynakları
+- **Sektörel Çözümler:** `https://nxa.com.tr/cozumler` — İnşaat & Şantiye ERP, Franchise Rollout, Restoran/Perakende POS, Headless E-Ticaret & Filo, SAP/OData Özel Yazılım ve Saha Servis/Randevu dikeylerinde 50 özgün uygulama senaryosu.
+- **Teknik Bilgi Bankası:** `https://nxa.com.tr/bilgi-bankasi` — ISO 19650 CDE, 5D BIM Hakediş Blokesi, Offline-First PWA & Dexie.js, YİBF Entegrasyonu, Stage-Gate Rollout, KDS Mutfak Ekranı, SAP OData & Fiori, BLE Geofencing İSG gibi 50 temel kavramın kaynak gösterilebilir tanımları.
+

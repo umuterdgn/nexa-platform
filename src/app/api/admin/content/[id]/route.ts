@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getContentById, updateContent, deleteContent } from "@/lib/content-store";
@@ -6,9 +7,22 @@ import { slugify } from "@/lib/slugify";
 
 export const dynamic = "force-dynamic";
 
+function revalidateCmsPaths(slug?: string, type?: string) {
+  revalidatePath("/admin/content");
+  revalidatePath("/blog");
+  revalidatePath("/cozumler");
+  revalidatePath("/bilgi-bankasi");
+  revalidatePath("/sitemap.xml");
+  if (slug) {
+    if (type === "SOLUTION") revalidatePath(`/cozumler/${slug}`);
+    else if (type === "GLOSSARY") revalidatePath(`/bilgi-bankasi/${slug}`);
+    else revalidatePath(`/blog/${slug}`);
+  }
+}
+
 export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
@@ -24,7 +38,7 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const session = await getServerSession(authOptions);
@@ -47,6 +61,8 @@ export async function PUT(
       return NextResponse.json({ error: "İçerik güncellenemedi." }, { status: 404 });
     }
 
+    revalidateCmsPaths(updated.slug, updated.type);
+
     return NextResponse.json({ success: true, content: updated });
   } catch (error: any) {
     console.error("PUT /api/admin/content/[id] error:", error);
@@ -55,8 +71,8 @@ export async function PUT(
 }
 
 export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const session = await getServerSession(authOptions);
@@ -67,10 +83,16 @@ export async function DELETE(
     }
 
     const { id } = await params;
+    const existing = await getContentById(id);
     const success = await deleteContent(id);
     if (!success) {
-      return NextResponse.json({ error: "İçerik silinemedi veya bulunamadı." }, { status: 404 });
+      return NextResponse.json(
+        { error: "İçerik silinemedi veya bulunamadı." },
+        { status: 404 },
+      );
     }
+
+    revalidateCmsPaths(existing?.slug, existing?.type);
 
     return NextResponse.json({ success: true, message: "İçerik başarıyla silindi." });
   } catch (error: any) {

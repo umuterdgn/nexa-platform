@@ -1,422 +1,333 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import {
   Users,
-  Package,
-  TrendingUp,
-  Sparkles,
-  ExternalLink,
-  Target,
-  PlusCircle,
-  Activity,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
+  ShoppingBag,
   Inbox,
+  TrendingUp,
+  ExternalLink,
+  Activity,
+  Plus,
   Layers,
+  CheckCircle2,
+  Briefcase,
+  FileText,
 } from "lucide-react";
+import { connectMongoDB } from "@/lib/mongodb";
+import User from "@/models/User";
+import { Product } from "@/models/Product";
+import { Subscription } from "@/models/Subscription";
+import { Portfolio } from "@/models/Portfolio";
+import { CmsContent } from "@/models/CmsContent";
+import { getAllCrmLeads } from "@/lib/services/crm-service";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminOverview() {
-  // Tüm Dashboard metrikleri doğrudan Prisma veritabanından çekilir (Mock data kesinlikle kullanılmaz)
-  const [
-    totalCustomers,
-    totalActiveOrders,
-    pendingLeadsCount,
-    wonLeadsCount,
-    recentLeads,
-    recentProducts,
-  ] = await Promise.all([
-    prisma.user.count({ where: { role: { not: "admin" } } }).catch(() => 0),
-    prisma.order.count({ where: { status: "SUCCESS" } }).catch(() => 0),
-    prisma.lead.count({ where: { status: "NEW" } }).catch(() => 0),
-    prisma.lead.count({ where: { status: "CLOSED" } }).catch(() => 0),
-    prisma.lead
-      .findMany({
-        take: 5,
-        orderBy: { createdAt: "desc" },
-      })
-      .catch(() => []),
-    prisma.product
-      .findMany({
-        take: 4,
-        orderBy: { createdAt: "desc" },
-        include: { plans: true },
-      })
-      .catch(() => []),
-  ]);
+export default async function AdminDashboardPage() {
+  let totalCustomers = 0;
+  let activeSubscriptions = 0;
+  let totalProducts = 0;
+  let totalPortfolios = 0;
+  let totalCms = 0;
+  let pendingLeads = 0;
+  let wonSales = 0;
+  let recentLeads: Awaited<ReturnType<typeof getAllCrmLeads>> = [];
+  let featuredProducts: any[] = [];
 
-  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || null;
+  try {
+    await connectMongoDB();
+    const [
+      customerCount,
+      activeSubCount,
+      prodCount,
+      portfolioCount,
+      cmsCount,
+      allLeads,
+      topProducts,
+      salesAgg,
+    ] = await Promise.all([
+      User.countDocuments({ role: { $ne: "admin" } }),
+      Subscription.countDocuments({ status: "active" }),
+      Product.countDocuments({ isActive: { $ne: false } }),
+      Portfolio.countDocuments({ isPublished: true }),
+      CmsContent.countDocuments({ isPublished: true }),
+      getAllCrmLeads(),
+      Product.find({ isActive: { $ne: false } })
+        .sort({ sortOrder: 1, createdAt: -1 })
+        .limit(4)
+        .lean(),
+      Subscription.aggregate([
+        { $match: { status: "active" } },
+        { $group: { _id: "$productId", count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    totalCustomers = customerCount;
+    activeSubscriptions = activeSubCount;
+    totalProducts = prodCount;
+    totalPortfolios = portfolioCount;
+    totalCms = cmsCount;
+    pendingLeads = allLeads.filter((l) => l.status === "NEW").length;
+    wonSales = allLeads.filter((l) => l.status === "CLOSED").length;
+    recentLeads = allLeads.slice(0, 5);
+
+    const salesMap = new Map<string, number>();
+    for (const row of salesAgg) {
+      if (row._id) salesMap.set(String(row._id), Number(row.count || 0));
+    }
+
+    featuredProducts = (topProducts as any[]).map((p) => ({
+      id: String(p._id),
+      slug: p.slug,
+      title: p.title,
+      category: p.category || "B2B SaaS",
+      pricingType: p.pricingType || "SUBSCRIPTION",
+      ssoUrl: p.ssoUrl || p.panelUrl || null,
+      price: Number(p.plans?.[0]?.yearlyPrice ?? p.pricing?.monthly ?? p.price ?? 0),
+      salesCount: salesMap.get(String(p._id)) ?? 0,
+    }));
+  } catch (err) {
+    console.error("[AdminDashboardPage] MongoDB sorgusu başarısız:", err);
+  }
+
+  const ga4DashboardUrl =
+    process.env.NEXT_PUBLIC_GA4_DASHBOARD_URL || "https://analytics.google.com/";
 
   return (
-    <div className="p-6 sm:p-10 lg:p-12 space-y-10 bg-slate-950 text-slate-100 min-h-screen">
-      {/* 1. KARŞILAMA VE HIZLI EYLEMLER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 border-b border-slate-800 pb-8">
+    <div className="p-8 lg:p-10 space-y-8 bg-slate-950 min-h-screen">
+      {/* Üst Başlık */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-cyan-400 mb-2">
-            <Sparkles className="w-4 h-4 text-cyan-400" />
-            <span>Nexa Executive HQ &bull; Sistem Yönetim Merkezi</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            Admin Kontrol Paneli
+          <span className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-mono font-bold text-cyan-400">
+            <Activity className="h-3.5 w-3.5" />
+            MONGODB SINGLE SOURCE OF TRUTH &bull; CANLI VERİ
+          </span>
+          <h1 className="mt-3 font-display text-3xl font-black tracking-tight text-white">
+            Nexa Executive Dashboard
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Canlı site trafiğini (GA4), müşteri hareketlerini, Prisma ürün kataloğunu ve CRM teklif akışını tek merkezden yönetin.
+            Tüm metrikler doğrudan MongoDB koleksiyonlarından anlık olarak hesaplanır.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={ga4DashboardUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 transition"
+          >
+            <TrendingUp className="h-4 w-4 text-emerald-400" />
+            <span>GA4 Canlı Trafik</span>
+            <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+          </a>
           <Link
             href="/admin/urun-ekle"
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 transition flex items-center gap-2"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-cyan-500/20 hover:from-cyan-400 hover:to-blue-500 transition"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>+ Dinamik Ürün / SSO Ekle</span>
-          </Link>
-          <Link
-            href="/admin/crm"
-            className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-bold text-xs transition flex items-center gap-2"
-          >
-            <Target className="w-4 h-4 text-cyan-400" />
-            <span>CRM & Teklifler (Kanban)</span>
+            <Plus className="h-4 w-4" />
+            <span>Yeni Ürün Ekle</span>
           </Link>
         </div>
       </div>
 
-      {/* 2. CANLI ZİYARETÇİ VE TRAFİK TAKİBİ (GA4) KARTI */}
-      <section className="relative overflow-hidden rounded-3xl border border-cyan-500/30 bg-gradient-to-r from-slate-900 via-blue-950/30 to-slate-900 p-6 sm:p-8 backdrop-blur-xl shadow-2xl shadow-cyan-500/10">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono font-bold">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
-                </span>
-                {gaId ? "GA4 TELEMETRİ BAĞLI" : "GA4 YAPILANDIRMA BEKLİYOR"}
-              </span>
-              {gaId && (
-                <span className="text-xs font-mono text-slate-400">
-                  Ölçüm Kimliği: <strong className="text-white">{gaId}</strong>
-                </span>
-              )}
-            </div>
-
-            <h2 className="text-xl sm:text-2xl font-black text-white">
-              Google Analytics 4 (GA4) Canlı Ziyaretçi & Telemetri Takibi
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              `layout.tsx` içerisine enjekte edilen GA4 motoru ile anlık ziyaretçiler, coğrafi konumlar,
-              oturum süreleri ve ürün sayfaları canlı olarak takip edilmektedir.
-            </p>
+      {/* KPI Kartları */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-mono uppercase">Toplam Müşteri</span>
+            <Users className="h-4 w-4 text-cyan-400" />
           </div>
-
-          {/* GA4 Doğrudan Konsol Butonu */}
-          <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col gap-3">
-            <a
-              href="https://analytics.google.com/analytics/web/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/25 transition flex items-center justify-center gap-2"
-            >
-              <Activity className="w-4 h-4" />
-              <span>GA4 Gerçek Zamanlı Paneli Aç</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <span className="text-[11px] font-mono text-slate-400 text-center">
-              Google Cloud &gt; GA4 Property Dashboard
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. ANA PERFORMANS & PRISMA VERİTABANI METRİKLERİ */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Toplam Müşteri Portföyü (prisma.user.count) */}
-        <div className="p-6 rounded-3xl border border-slate-800/80 bg-slate-900/40 backdrop-blur-xl">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-            <span>Toplam Müşteri</span>
-            <span className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400">
-              <Users className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-3 text-3xl font-black text-white">
+          <div className="mt-2 font-mono text-3xl font-black text-white">
             {totalCustomers}
           </div>
-          <p className="mt-2 text-xs text-slate-400 font-mono">
-            Prisma `User` tablosundaki kayıtlı müşteriler
+          <p className="mt-1 text-[11px] font-mono text-slate-500">
+            MongoDB `users` koleksiyonu
           </p>
         </div>
 
-        {/* Satılan / Aktif Lisans (prisma.order.count({ where: { status: 'SUCCESS' } })) */}
-        <div className="p-6 rounded-3xl border border-slate-800/80 bg-slate-900/40 backdrop-blur-xl">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-            <span>Satılan / Aktif Lisans</span>
-            <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
-              <Package className="w-4 h-4" />
-            </span>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-mono uppercase">Aktif Lisans / Satış</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="mt-3 text-3xl font-black text-white">
-            {totalActiveOrders}
+          <div className="mt-2 font-mono text-3xl font-black text-emerald-400">
+            {activeSubscriptions}
           </div>
-          <p className="mt-2 text-xs text-emerald-400 font-mono flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" />
-            <span>Onaylanan başarılı siparişler (`SUCCESS`)</span>
+          <p className="mt-1 text-[11px] font-mono text-slate-500">
+            Gerçek aktif abonelikler
           </p>
         </div>
 
-        {/* Bekleyen Teklifler / Talepler (prisma.lead.count({ where: { status: 'NEW' } })) */}
-        <div className="p-6 rounded-3xl border border-slate-800/80 bg-slate-900/40 backdrop-blur-xl">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-            <span>Bekleyen Teklifler / Talepler</span>
-            <span className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-              <Clock className="w-4 h-4" />
-            </span>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-mono uppercase">Bekleyen Teklif / Lead</span>
+            <Inbox className="h-4 w-4 text-amber-400" />
           </div>
-          <div className="mt-3 text-3xl font-black text-white">
-            {pendingLeadsCount}
+          <div className="mt-2 font-mono text-3xl font-black text-amber-400">
+            {pendingLeads}
           </div>
-          <p className="mt-2 text-xs text-amber-400 font-mono">
-            `NEW` statüsündeki yeni müşteri talepleri
+          <p className="mt-1 text-[11px] font-mono text-slate-500">
+            Kapanan Satış: {wonSales}
           </p>
         </div>
 
-        {/* Kazanılan Satışlar (prisma.lead.count({ where: { status: 'CLOSED' } })) */}
-        <div className="p-6 rounded-3xl border border-slate-800/80 bg-slate-900/40 backdrop-blur-xl">
-          <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-            <span>Kazanılan Satışlar</span>
-            <span className="p-2 rounded-xl bg-blue-500/10 text-blue-400">
-              <TrendingUp className="w-4 h-4" />
-            </span>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5">
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-mono uppercase">Katalog & İçerik</span>
+            <ShoppingBag className="h-4 w-4 text-blue-400" />
           </div>
-          <div className="mt-3 text-3xl font-black text-white">
-            {wonLeadsCount}
+          <div className="mt-2 font-mono text-3xl font-black text-white">
+            {totalProducts}
           </div>
-          <p className="mt-2 text-xs text-blue-400 font-mono">
-            `CLOSED` statüsündeki tamamlanan anlaşmalar
+          <p className="mt-1 text-[11px] font-mono text-slate-500">
+            {totalPortfolios} Vaka &bull; {totalCms} SEO/CMS
           </p>
         </div>
-      </section>
+      </div>
 
-      {/* 4. SON GELEN TALEPLER TABLOSU (prisma.lead.findMany({ take: 5, orderBy: { createdAt: 'desc' } })) */}
-      <section className="p-6 sm:p-8 rounded-3xl border border-slate-800/80 bg-slate-900/40 backdrop-blur-xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-          <div>
-            <span className="text-xs font-mono uppercase tracking-wider text-cyan-400 font-bold block">
-              Satış Hunisi & Lead Akışı (Son 5 Kayıt)
-            </span>
-            <h2 className="text-2xl font-black text-white tracking-tight">
-              Son Gelen Talepler
+      {/* Alt Grid: Son Gelen Talepler + Aktif Ürünler */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Son Gelen Talepler */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Inbox className="h-4 w-4 text-cyan-400" />
+              Son Gelen Teklif ve Lead&apos;ler
             </h2>
+            <Link
+              href="/admin/crm"
+              className="text-xs font-mono text-cyan-400 hover:text-cyan-300"
+            >
+              Tümünü Gör &rarr;
+            </Link>
           </div>
 
-          <Link
-            href="/admin/crm"
-            className="text-xs font-mono font-bold text-cyan-400 hover:text-cyan-300 transition flex items-center gap-1.5"
-          >
-            <span>Tüm CRM & Kanban Panosunu Aç</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        {recentLeads.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 p-12 text-center space-y-4">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
-              <Inbox className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-white">
-                Henüz veri bulunmuyor
-              </h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Henüz veri bulunmuyor. Yeni bir kayıt eklemek için butona tıklayın.
+          {recentLeads.length === 0 ? (
+            <div className="p-10 text-center">
+              <p className="text-xs text-slate-400">
+                Henüz kayıt yok. Gelen teklifler ve CRM talepleri burada listelenecek.
               </p>
-            </div>
-            <div>
               <Link
                 href="/admin/crm"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold transition"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-slate-700"
               >
-                <PlusCircle className="w-4 h-4" />
-                <span>CRM Panosundan Yeni Kayıt Ekle</span>
+                CRM Paneline Git
               </Link>
             </div>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-300">
-              <thead className="border-b border-slate-800 bg-slate-950/60 text-[11px] font-mono uppercase text-slate-400">
-                <tr>
-                  <th className="py-3.5 px-4">Müşteri / Kurum</th>
-                  <th className="py-3.5 px-4">E-Posta & Telefon</th>
-                  <th className="py-3.5 px-4">Talep Edilen Ürün</th>
-                  <th className="py-3.5 px-4">Durum</th>
-                  <th className="py-3.5 px-4">Tarih</th>
-                  <th className="py-3.5 px-4 text-right">İşlem</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/70">
-                {recentLeads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-slate-800/30 transition">
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-white">
-                        {lead.name || lead.email.split("@")[0]}
-                      </div>
-                      {(lead.company || lead.companyName) && (
-                        <div className="text-xs text-slate-400">
-                          {lead.company || lead.companyName}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-xs font-mono">
-                      <div className="text-slate-300">{lead.email}</div>
-                      {lead.phone && <div className="text-slate-500">{lead.phone}</div>}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-block text-xs font-mono px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
-                        {lead.requestedProduct || lead.campaignType || lead.productTitle || "Belirtilmedi"}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${
-                          lead.status === "NEW"
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                            : lead.status === "CONTACTED"
-                            ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30"
-                            : lead.status === "EMAILED"
-                            ? "bg-blue-500/10 text-blue-400 border-blue-500/30"
-                            : lead.status === "MEETING_SET"
-                            ? "bg-purple-500/10 text-purple-400 border-purple-500/30"
-                            : lead.status === "CLOSED"
-                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                            : "bg-slate-500/10 text-slate-400 border-slate-500/30"
-                        }`}
-                      >
-                        {lead.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-xs font-mono text-slate-400">
-                      {new Date(lead.createdAt).toLocaleDateString("tr-TR")}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Link
-                        href="/admin/crm"
-                        className="text-xs font-mono font-bold text-cyan-400 hover:underline"
-                      >
-                        Yönet &rarr;
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* 5. SON EKLENEN ÜRÜNLER (prisma.product.findMany) */}
-      <section className="p-6 sm:p-8 rounded-3xl border border-slate-800/80 bg-slate-900/40 backdrop-blur-xl space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-5">
-          <div>
-            <span className="text-xs font-mono uppercase tracking-wider text-cyan-400 font-bold block">
-              Prisma Veritabanı Kataloğu
-            </span>
-            <h2 className="text-2xl font-black text-white tracking-tight">
-              Kayıtlı SaaS ve Platform Ürünleri
-            </h2>
-          </div>
-
-          <Link
-            href="/admin/urun-ekle"
-            className="text-xs font-mono font-bold text-cyan-400 hover:text-cyan-300 transition flex items-center gap-1.5"
-          >
-            <span>+ Yeni Ürün Ekle</span>
-            <PlusCircle className="w-4 h-4" />
-          </Link>
+          ) : (
+            <div className="divide-y divide-slate-800/80">
+              {recentLeads.map((lead) => (
+                <div
+                  key={lead.id}
+                  className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-800/30"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white truncate">
+                      {lead.name}
+                    </div>
+                    <div className="text-xs text-slate-400 font-mono truncate">
+                      {lead.email} &bull; {lead.requestedProduct || lead.campaignType}
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-mono font-bold text-cyan-300">
+                    {lead.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {recentProducts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 p-12 text-center space-y-4">
-            <div className="mx-auto w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
-              <Layers className="w-6 h-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-white">
-                Henüz veri bulunmuyor
-              </h3>
-              <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Henüz veri bulunmuyor. Yeni bir kayıt eklemek için butona tıklayın.
+        {/* Aktif Ürün Vitrini Özeti */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Layers className="h-4 w-4 text-emerald-400" />
+              Aktif Vitrin Ürünleri
+            </h2>
+            <Link
+              href="/admin/urunler"
+              className="text-xs font-mono text-cyan-400 hover:text-cyan-300"
+            >
+              Kataloğu Yönet &rarr;
+            </Link>
+          </div>
+
+          {featuredProducts.length === 0 ? (
+            <div className="p-10 text-center">
+              <p className="text-xs text-slate-400">
+                Henüz aktif ürün bulunmuyor. Yeni ürün ekleyin veya katalog senkronizasyonunu çalıştırın.
               </p>
-            </div>
-            <div>
               <Link
                 href="/admin/urun-ekle"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold transition"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400"
               >
-                <PlusCircle className="w-4 h-4" />
-                <span>+ Yeni Ürün / SSO Ekle</span>
+                <Plus className="h-3.5 w-3.5" />
+                Yeni Ürün Ekle
               </Link>
             </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {recentProducts.map((item) => {
-              const firstPlan = item.plans?.[0];
-              const priceDisplay =
-                item.pricingType === "QUOTE_BASED"
-                  ? "Özel Teklif"
-                  : firstPlan
-                  ? `${Number(firstPlan.monthlyPrice).toLocaleString("tr-TR")} ₺`
-                  : "Belirtilmedi";
-
-              return (
+          ) : (
+            <div className="divide-y divide-slate-800/80">
+              {featuredProducts.map((p) => (
                 <div
-                  key={item.id}
-                  className="p-5 rounded-2xl border border-slate-800 bg-slate-950/60 space-y-3"
+                  key={p.id}
+                  className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-800/30"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white truncate">
-                      {item.title}
-                    </span>
-                    {item.badge && (
-                      <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono shrink-0">
-                        {item.badge}
-                      </span>
-                    )}
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white truncate">
+                      {p.title}
+                    </div>
+                    <div className="text-xs text-slate-400 font-mono truncate">
+                      /urunler/{p.slug} &bull; {p.category}
+                    </div>
                   </div>
-                  <p className="text-xs font-mono text-cyan-300">
-                    Fiyat: <strong className="text-white">{priceDisplay}</strong>
-                  </p>
-                  <div className="pt-2 border-t border-slate-800/80 text-[11px] font-mono text-slate-400 truncate">
-                    SSO:{" "}
-                    <span className="text-slate-300">
-                      {item.ssoUrl || "Tanımlanmadı"}
-                    </span>
-                  </div>
-                  <div className="pt-1 flex items-center justify-between text-xs">
-                    <Link
-                      href={`/urunler/${item.slug}`}
-                      target="_blank"
-                      className="text-cyan-400 hover:underline font-mono text-xs flex items-center gap-1"
-                    >
-                      <span>Vitrin Sayfası</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </Link>
-                    <Link
-                      href="/admin/urunler"
-                      className="text-emerald-400 hover:underline font-mono text-xs"
-                    >
-                      Düzenle &rarr;
-                    </Link>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-mono font-bold text-emerald-400">
+                      {p.salesCount} Satış
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400">
+                      {p.pricingType === "QUOTE_BASED"
+                        ? "Teklif Usulü"
+                        : `${p.price.toLocaleString("tr-TR")} ₺`}
+                    </div>
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Hızlı Erişim Kartları */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Link
+          href="/admin/portfoy"
+          className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 hover:border-cyan-500/40 transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <Briefcase className="h-5 w-5 text-cyan-400" />
+            <div>
+              <div className="text-sm font-bold text-white">Müşteri Portföyü & Vaka Çalışmaları</div>
+              <div className="text-xs text-slate-400">{totalPortfolios} aktif gerçek müşteri projesi</div>
+            </div>
           </div>
-        )}
-      </section>
+          <span className="text-xs font-mono text-cyan-400">Yönet &rarr;</span>
+        </Link>
+
+        <Link
+          href="/admin/content"
+          className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 hover:border-emerald-500/40 transition flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <FileText className="h-5 w-5 text-emerald-400" />
+            <div>
+              <div className="text-sm font-bold text-white">İçerik, Çözümler & Bilgi Bankası (CMS)</div>
+              <div className="text-xs text-slate-400">{totalCms} yayında SEO/GEO içeriği</div>
+            </div>
+          </div>
+          <span className="text-xs font-mono text-emerald-400">Yönet &rarr;</span>
+        </Link>
+      </div>
     </div>
   );
 }

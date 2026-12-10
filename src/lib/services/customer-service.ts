@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { connectMongoDB } from "@/lib/mongodb";
 import { Subscription as MongoSubscription } from "@/models/Subscription";
 import { Product as MongoProduct } from "@/models/Product";
-import { getProductBySlug, DEFAULT_SAAS_CATALOG } from "@/lib/services/product-service";
+import { getProductBySlug } from "@/lib/services/product-service";
 import type { CustomerSubscription } from "@/types/saas";
 
 // Bellek içi aktif abonelik kaydı (MongoDB veya Postgres bağlantısı offline iken anlık state tutarlılığı için)
@@ -33,7 +33,7 @@ export async function getCustomerSubscriptions(
 
     if (prismaSubs && prismaSubs.length > 0) {
       for (const sub of prismaSubs) {
-        const product = sub.product || DEFAULT_SAAS_CATALOG[sub.product?.slug] || null;
+        const product = sub.product || null;
         const totalDays = Math.max(
           1,
           Math.ceil((new Date(sub.endDate).getTime() - new Date(sub.startDate).getTime()) / 86_400_000)
@@ -224,7 +224,7 @@ export async function activateQuickSubscription(params: {
     planTier = "PRO",
   } = params;
 
-  const product = await getProductBySlug(productSlug) || DEFAULT_SAAS_CATALOG[productSlug];
+  const product = await getProductBySlug(productSlug);
   if (!product) {
     throw new Error(`Ürün bulunamadı: ${productSlug}`);
   }

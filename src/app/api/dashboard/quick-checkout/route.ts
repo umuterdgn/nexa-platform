@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getProductBySlug, DEFAULT_SAAS_CATALOG } from "@/lib/services/product-service";
+import { getProductBySlug } from "@/lib/services/product-service";
 import { activateQuickSubscription } from "@/lib/services/customer-service";
 import { sendActivationAndInvoiceEmail } from "@/lib/services/provisioning-service";
 
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const product = (await getProductBySlug(productSlug)) || DEFAULT_SAAS_CATALOG[productSlug];
+    const product = await getProductBySlug(productSlug);
     if (!product) {
       return NextResponse.json(
         { success: false, message: "Seçilen ürün katalogda bulunamadı." },

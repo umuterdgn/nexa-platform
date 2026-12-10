@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getProductById } from "@/lib/products-mock";
+import { getProductBySlug } from "@/lib/services/product-service";
 import { buildUserBasket, createPaytrToken } from "@/lib/paytr";
 
 export async function POST(req: Request) {
@@ -22,14 +22,15 @@ export async function POST(req: Request) {
   }
 
   const { productId } = await req.json();
-  const product = getProductById(productId);
+  const product = await getProductBySlug(String(productId || ""));
 
   if (!product) {
     return NextResponse.json({ error: "Ürün bulunamadı." }, { status: 404 });
   }
 
-  const kdv = Math.round(product.price * 0.2);
-  const totalTl = product.price + kdv;
+  const basePrice = Number(product.plans?.[0]?.monthlyPrice ?? 0);
+  const kdv = Math.round(basePrice * 0.2);
+  const totalTl = basePrice + kdv;
   const paymentAmount = String(totalTl * 100); // kuruş
 
   const userIp =

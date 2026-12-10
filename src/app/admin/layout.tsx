@@ -3,18 +3,15 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import {
-  BarChart3,
   ShoppingBag,
   Users2,
-  Settings,
   ArrowLeft,
   ChevronRight,
-  Inbox,
   FileText,
   Target,
   PlusCircle,
   Activity,
-  Send,
+  Briefcase,
 } from "lucide-react";
 
 export default async function AdminLayout({
@@ -22,7 +19,6 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Güvenlik Duvarı: Admin olmayan hiçbir alt sayfaya sızamaz
   const session = await getServerSession(authOptions);
   if (!session || session.user?.role !== "admin") {
     redirect("/profil");
@@ -41,7 +37,7 @@ export default async function AdminLayout({
     },
     {
       href: "/admin/urun-ekle",
-      label: "+ Ürün / SSO Ekle (Prisma)",
+      label: "+ Ürün / SSO Ekle",
       icon: <PlusCircle size={18} />,
     },
     {
@@ -50,8 +46,13 @@ export default async function AdminLayout({
       icon: <ShoppingBag size={18} />,
     },
     {
+      href: "/admin/portfoy",
+      label: "Müşteri Portföyü (Vaka)",
+      icon: <Briefcase size={18} />,
+    },
+    {
       href: "/admin/musteriler",
-      label: "Müşteri Portföyü",
+      label: "Üyeler & Abonelikler",
       icon: <Users2 size={18} />,
     },
     {

@@ -100,23 +100,22 @@ export default async function ProductDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Ürüne Özel SoftwareApplication JSON-LD Şeması (GEO/SEO Otorite Yapısı)
+  // Ürüne Özel SoftwareApplication + BreadcrumbList JSON-LD Şeması (GEO/SEO Otorite Yapısı)
+  const featureList = (product.features || [])
+    .map((f: any) => (typeof f === "string" ? f : f?.title || ""))
+    .filter(Boolean);
+
   const productSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "@id": `https://nxa.com.tr/urunler/${product.slug}#software`,
     name: product.title,
     applicationCategory: "BusinessApplication",
+    applicationSubCategory: product.category || "Enterprise SaaS",
     operatingSystem: "Web, iOS, Android, Cloud, PWA",
     description: product.description,
     url: `https://nxa.com.tr/urunler/${product.slug}`,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.9",
-      reviewCount: "48",
-      bestRating: "5",
-      worstRating: "1",
-    },
+    featureList,
     offers: product.plans.map((plan) => ({
       "@type": "Offer",
       name: plan.name,
@@ -137,14 +136,45 @@ export default async function ProductDetailPage({ params }: PageProps) {
     },
   };
 
+  const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Ana Sayfa",
+        item: "https://nxa.com.tr",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Ürünler",
+        item: "https://nxa.com.tr/urunler",
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.title,
+        item: `https://nxa.com.tr/urunler/${product.slug}`,
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200">
-      {/* SoftwareApplication Schema Injection */}
+      {/* SoftwareApplication & BreadcrumbList Schema Injection */}
       <script
         id={`product-schema-${product.slug}`}
         type="application/ld+json"
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+      />
+      <script
+        id={`product-breadcrumb-${product.slug}`}
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
 
       {/* Arka Plan Elektrik Mavisi & Koyu Mavi Glow Efektleri */}

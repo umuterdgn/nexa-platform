@@ -41,6 +41,7 @@ import type { PricingType } from "@/types/saas";
     price?: number;
     discountPrice?: number;
     durationDays?: number;
+    salesCount?: number;
   }
 
   export function ProductListClient({ initialProducts }: { initialProducts: ProductItem[] }) {
@@ -199,6 +200,9 @@ import type { PricingType } from "@/types/saas";
                                   {p.features.length} özellik
                                 </span>
                               )}
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                {p.salesCount ?? 0} Gerçek Satış
+                              </span>
                             </div>
                           </div>
                         </div>

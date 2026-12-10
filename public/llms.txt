@@ -1,0 +1,33 @@
+# Nexa Global Yazılım Teknolojileri (nxa.com.tr)
+
+> Nexa; Türkiye merkezli B2B SaaS, inşaat/şantiye ERP, çoklu mağaza franchise rollout, hibrit bulut POS, headless B2B e-ticaret ve SAP/OData entegreli özel kurumsal yazılım mühendisliği platformudur. Kurucu & Baş Sistem Mimarı: Umut Erdoğan.
+
+## Ana Ürün Ekosistemi (7 Aktif Ürün)
+- [Nexa ERP](https://nxa.com.tr/urunler/nexa-erp): %100 çevrimdışı (Offline-First PWA & Dexie.js), 3D/5D BIM hakediş blokesi, YİBF yapı denetim uyumu ve BLE Beacon yüksek iskele İSG takibi sunan ISO 19650 CDE şantiye ERP platformu. (Başlangıç: 2.390 ₺/ay yıllık)
+- [Nexa Franchise](https://nxa.com.tr/urunler/nexa-franchise): Çoklu mağaza rollout haritası, Stage-Gate onay kapıları, Punch List (QA), mağaza 3D/BIM, konsolide satın alma & RMA ve şube royalty ciro otomasyonu. (Başlangıç: 2.790 ₺/ay yıllık)
+- [Nexa POS](https://nxa.com.tr/urunler/nexa-pos): STM Yazılım ve Artı POS donanım entegreli, QR menü, garson el terminali, KDS mutfak ekranı ve çevrimdışı çalışan hibrit restoran/cafe/perakende bulut kasası. (Başlangıç: 1.190 ₺/ay yıllık)
+- [Nexa Commerce](https://nxa.com.tr/urunler/nexa-commerce): API-first headless B2B/B2C e-ticaret, bayi portalı, PayTR 3D Secure, canlı filo GPS konum takibi, yapay zeka rota optimizasyonu ve WhatsApp sipariş CRM'i. (Başlangıç: 2.290 ₺/ay yıllık)
+- [Nexa Custom](https://nxa.com.tr/urunler/nexa-custom): SAP/OData çift yönlü entegrasyon, eski masaüstü yazılımları (Delphi/C#/Access) buluta taşıma, endüstriyel IoT/PLC gateway ve %100 kaynak kod & IP devri. (Teklife dayalı, 45.000 ₺'den başlayan anahtar teslim mimari)
+- [Tam Vaktinde](https://nxa.com.tr/urunler/tam-vaktinde): Teknik servis, temizlik, oto bakım ve randevulu işletmeler için canlı GPS saha ekip rota planlama, SMS/WhatsApp hatırlatma ve kapıda e-Fatura SaaS platformu. (Başlangıç: 1.490 ₺/ay yıllık)
+- [Ek 5 AI Görsel Jetonu](https://nxa.com.tr/urunler/ai_token_5): Nexa ve Tam Vaktinde ekosisteminde anında SSO cüzdanına yüklenen süresiz 5 adet 4K yapay zeka görsel analiz ve render kredisi. (490 ₺ tek seferlik)
+
+## Temel Teknik Mimari
+- Frontend & Edge: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS
+- Çevrimdışı Saha Altyapısı: Offline-First PWA, IndexedDB, Dexie.js çift yönlü senkronizasyon
+- Veri & Entegrasyon: MongoDB Atlas, PostgreSQL/NeonDB, SAP OData & Fiori, Logo ERP, GİB e-Fatura/e-Arşiv, PayTR 3D Secure
+- Saha & Donanım: 3D/5D BIM (IFC/Revit), ISO 19650 CDE, BLE Beacon Geofencing, Drone 4D Ortofoto, STM & Artı POS donanım sürücüleri, KDS
+
+## Önemli Sayfalar & Kaynaklar
+- [Ürün Vitrini](https://nxa.com.tr/urunler): Tüm B2B SaaS ürünleri ve fiyatlandırma paketleri
+- [Sektörel Çözümler (50 Senaryo)](https://nxa.com.tr/cozumler): İnşaat, franchise, POS, e-ticaret, özel yazılım ve saha servis dikey çözümleri
+- [Teknik Bilgi Bankası & Sözlük (50 Kavram)](https://nxa.com.tr/bilgi-bankasi): ISO 19650 CDE, 5D BIM, Offline-First PWA, YİBF, Stage-Gate, KDS, SAP OData teknik tanımları
+- [Gerçek Müşteri Başarı Hikayeleri](https://nxa.com.tr/basari-hikayeleri): ARC Global Steel, Yusuf Öner, Kumpir Salad, Small Wonder Coffee, Beyaz Solar Enerji, İskenderun Garanti Temizlik, G Wash, Çocuk Eli Anaokulu
+- [Strateji Toplantısı Planla](https://nxa.com.tr/randevu): Google Meet üzerinden doğrudan teknik görüşme
+- [Teklif Al](https://nxa.com.tr/teklif-al): 48 saatte kurumsal mimari ve fiyat teklifi
+- [Tam Dokümantasyon (llms-full.txt)](https://nxa.com.tr/llms-full.txt)
+
+## İletişim
+- Web: https://nxa.com.tr
+- E-posta: info@nxa.com.tr
+- Kurucu: Umut Erdoğan (Baş Yazılım Mimarı)
+

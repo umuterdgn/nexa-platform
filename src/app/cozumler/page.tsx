@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { ROICalculator } from "@/components/cozumler/ROICalculator";
+import { getContents } from "@/lib/content-store";
 import { 
   Building, 
   ShoppingBag, 
@@ -15,6 +16,8 @@ import {
   Layers 
 } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Sektörel Çözümler & Özel Yazılım Mimarisi | Nexa",
   description:
@@ -24,7 +27,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function CozumlerPage() {
+export default async function CozumlerPage() {
+  const solutions = await getContents({ type: "SOLUTION", publishedOnly: true });
+  const groupedSolutions = solutions.reduce<Record<string, typeof solutions>>((acc, s) => {
+    const cat = s.category || "Sektörel Çözümler";
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(s);
+    return acc;
+  }, {});
+
   return (
     <MainLayout>
       <div className="relative min-h-screen bg-zinc-950 text-foreground selection:bg-emerald-500/30 selection:text-emerald-300 py-16 sm:py-24">
@@ -258,6 +269,53 @@ export default function CozumlerPage() {
               </div>
             </div>
           </div>
+
+          {/* 50 Programatik Sektörel Çözüm Dizini (MongoDB) */}
+          {solutions.length > 0 && (
+            <div className="mt-24 space-y-12 border-t border-white/10 pt-16">
+              <div className="text-center max-w-3xl mx-auto">
+                <span className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-mono text-cyan-400">
+                  <Layers className="h-3.5 w-3.5" />
+                  {solutions.length} Özgün Kullanım Senaryosu
+                </span>
+                <h2 className="mt-3 font-display text-3xl sm:text-4xl font-extrabold text-white">
+                  Tüm Sektörel Çözüm & Mimari Senaryoları
+                </h2>
+                <p className="mt-2 text-sm text-zinc-400">
+                  Her senaryo için problem tanımı, teknik mimari, Geleneksel vs Nexa karşılaştırma tablosu ve teknik SSS.
+                </p>
+              </div>
+
+              {Object.entries(groupedSolutions).map(([cat, list]) => (
+                <section key={cat} className="space-y-4">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <h3 className="text-lg font-bold text-white">{cat}</h3>
+                    <span className="text-xs font-mono text-emerald-400">{list.length} Senaryo</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {list.map((sol) => (
+                      <Link
+                        key={sol.id}
+                        href={`/cozumler/${sol.slug}`}
+                        className="group rounded-2xl border border-white/10 bg-zinc-900/50 p-5 flex flex-col justify-between gap-3 hover:border-emerald-500/40 transition"
+                      >
+                        <div>
+                          <div className="text-sm font-bold text-white group-hover:text-emerald-300 transition">
+                            {sol.title}
+                          </div>
+                          <p className="mt-1.5 text-xs text-zinc-400 line-clamp-2">{sol.excerpt}</p>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] font-mono text-cyan-400 pt-2 border-t border-white/5">
+                          <span>{sol.relatedProductName || "Nexa"}</span>
+                          <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </MainLayout>

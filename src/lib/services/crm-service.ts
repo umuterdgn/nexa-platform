@@ -1,315 +1,331 @@
-import { prisma } from "@/lib/prisma";
+import { connectMongoDB } from "@/lib/mongodb";
+import { Lead } from "@/models/Lead";
+import { Quote } from "@/models/Quote";
 
-export type LeadStatus = "NEW" | "CONTACTED" | "EMAILED" | "MEETING_SET" | "CLOSED" | "LOST";
-export type CrmStage = LeadStatus | "PENDING" | "WON";
+export type LeadStage =
+  | "NEW"
+  | "CONTACTED"
+  | "EMAILED"
+  | "MEETING_SET"
+  | "CLOSED"
+  | "LOST";
 
-export function normalizeLeadStatus(status?: string): LeadStatus {
-  if (!status) return "NEW";
-  const upper = status.toUpperCase();
-  if (upper === "NEW" || upper === "PENDING") return "NEW";
-  if (upper === "CONTACTED") return "CONTACTED";
-  if (upper === "EMAILED") return "EMAILED";
-  if (upper === "MEETING_SET") return "MEETING_SET";
-  if (upper === "CLOSED" || upper === "WON") return "CLOSED";
-  if (upper === "LOST") return "LOST";
+export type LeadStatus = LeadStage;
+export type CrmStage = LeadStage;
+
+export function normalizeLeadStatus(raw?: string | null): LeadStage {
+  const s = String(raw || "NEW").toUpperCase().trim();
+  if (s === "CONTACTED" || s === "IN_PROGRESS" || s === "GORUSULDU") return "CONTACTED";
+  if (s === "EMAILED" || s === "MAIL_ATILDI") return "EMAILED";
+  if (s === "MEETING_SET" || s === "TOPLANTI") return "MEETING_SET";
+  if (s === "CLOSED" || s === "WON" || s === "SATIS") return "CLOSED";
+  if (s === "LOST" || s === "KAYBEDILDI") return "LOST";
   return "NEW";
 }
 
-export interface CrmLead {
+export interface CrmLeadRecord {
   id: string;
   name: string;
+  company: string;
+  companyName?: string | null;
+  jobTitle?: string | null;
   email: string;
-  phone?: string;
-  company?: string;
-  companyName?: string;
-  jobTitle?: string;
-  campaignType?: string;
-  productSlug?: string;
-  productTitle?: string;
-  requestedProduct?: string;
-  message?: string;
-  budget?: string;
-  notes?: string;
-  status: LeadStatus;
+  phone?: string | null;
+  campaignType: string;
+  requestedProduct?: string | null;
+  productSlug?: string | null;
+  productTitle?: string | null;
+  budget?: string | null;
+  message?: string | null;
+  notes?: string | null;
+  status: LeadStage;
   source: string;
-  lastEmailedAt?: string;
+  lastEmailedAt?: string | null;
   emailCount: number;
   createdAt: string;
-  updatedAt: string;
+  _origin?: "lead" | "quote";
+}
+
+export type CrmLead = CrmLeadRecord;
+
+function mapQuoteStatusToLeadStage(raw?: string): LeadStage {
+  const s = String(raw || "").toLowerCase();
+  if (s === "onaylandi" || s === "closed") return "CLOSED";
+  if (s === "incelendi" || s === "contacted") return "CONTACTED";
+  if (s === "emailed") return "EMAILED";
+  if (s === "meeting_set") return "MEETING_SET";
+  if (s === "lost" || s === "iptal") return "LOST";
+  return "NEW";
+}
+
+function mapLeadStageToQuoteStatus(stage: LeadStage): string {
+  switch (stage) {
+    case "CLOSED":
+      return "onaylandi";
+    case "CONTACTED":
+    case "EMAILED":
+    case "MEETING_SET":
+      return "incelendi";
+    case "LOST":
+      return "iptal";
+    default:
+      return "bekliyor";
+  }
 }
 
 /**
- * Tüm potansiyel müşterileri (Leads / ContactRequest) doğrudan Prisma veritabanından getirir.
- * Mock veya bellek içi sahte veri kesinlikle kullanılmaz.
+ * MongoDB'den (Lead + Quote koleksiyonları) TÜM gerçek CRM kayıtlarını çeker.
+ * Mock veya sahte veri KESİNLİKLE döndürülmez; boşsa [] döner.
  */
-export async function getAllCrmLeads(): Promise<CrmLead[]> {
-  const result: CrmLead[] = [];
-
-  // 1. Prisma Lead Tablosu
+export async function getAllCrmLeads(statusFilter?: string): Promise<CrmLeadRecord[]> {
   try {
-    const prismaLeads = await prisma.lead.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+    await connectMongoDB();
 
-    for (const pl of prismaLeads) {
-      result.push({
-        id: pl.id,
-        name: pl.name || pl.email.split("@")[0],
-        email: pl.email,
-        phone: pl.phone || undefined,
-        company: pl.company || pl.companyName || undefined,
-        companyName: pl.companyName || pl.company || undefined,
-        jobTitle: pl.jobTitle || undefined,
-        campaignType: pl.campaignType || pl.requestedProduct || pl.productTitle || undefined,
-        productSlug: pl.productSlug || undefined,
-        productTitle: pl.productTitle || pl.requestedProduct || pl.campaignType || undefined,
-        requestedProduct: pl.requestedProduct || pl.campaignType || pl.productTitle || undefined,
-        message: pl.message || pl.notes || undefined,
-        budget: pl.budget || undefined,
-        notes: pl.notes || pl.message || undefined,
-        status: normalizeLeadStatus(pl.status),
-        source: pl.source || "Web Formu",
-        lastEmailedAt: pl.lastEmailedAt ? new Date(pl.lastEmailedAt).toISOString() : undefined,
-        emailCount: pl.emailCount ?? 0,
-        createdAt: new Date(pl.createdAt).toISOString(),
-        updatedAt: new Date(pl.updatedAt).toISOString(),
-      });
+    const [dbLeads, dbQuotes] = await Promise.all([
+      Lead.find({}).sort({ createdAt: -1 }).lean().catch(() => []),
+      Quote.find({}).sort({ createdAt: -1 }).lean().catch(() => []),
+    ]);
+
+    const mappedLeads: CrmLeadRecord[] = (dbLeads as any[]).map((l) => ({
+      id: String(l._id),
+      name: l.name || l.email?.split("@")[0] || "İsimsiz",
+      company: l.company || l.companyName || "Kurumsal Şirket",
+      jobTitle: l.jobTitle || null,
+      email: l.email || "",
+      phone: l.phone || null,
+      campaignType: l.campaignType || l.requestedProduct || l.productTitle || "Genel",
+      requestedProduct: l.requestedProduct || l.campaignType || l.productTitle || "Genel",
+      productSlug: l.productSlug || null,
+      productTitle: l.productTitle || l.requestedProduct || null,
+      budget: l.budget || null,
+      message: l.message || null,
+      notes: l.notes || null,
+      status: (l.status as LeadStage) || "NEW",
+      source: l.source || "Web Formu",
+      lastEmailedAt: l.lastEmailedAt ? new Date(l.lastEmailedAt).toISOString() : null,
+      emailCount: Number(l.emailCount || 0),
+      createdAt: l.createdAt ? new Date(l.createdAt).toISOString() : new Date().toISOString(),
+      _origin: "lead",
+    }));
+
+    const mappedQuotes: CrmLeadRecord[] = (dbQuotes as any[]).map((q) => ({
+      id: `quote_${String(q._id)}`,
+      name: q.name || "Müşteri",
+      company: "Teklif Talebi",
+      jobTitle: null,
+      email: q.email || "",
+      phone: q.phone || null,
+      campaignType: "Kurumsal Teklif",
+      requestedProduct: "Kurumsal Teklif",
+      productSlug: null,
+      productTitle: "Teklif Formu",
+      budget: null,
+      message: q.details || null,
+      notes: null,
+      status: mapQuoteStatusToLeadStage(q.status),
+      source: "Teklif Formu (Web)",
+      lastEmailedAt: null,
+      emailCount: 0,
+      createdAt: q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString(),
+      _origin: "quote",
+    }));
+
+    const all = [...mappedLeads, ...mappedQuotes].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    if (statusFilter && statusFilter !== "ALL") {
+      return all.filter((l) => l.status === statusFilter);
     }
+
+    return all;
   } catch (err) {
-    console.warn("[CrmService] Prisma Lead sorgu uyarısı:", err);
+    console.error("[CRM Service] MongoDB okuma hatası:", err);
+    return [];
   }
-
-  // 2. Prisma ContactRequest Tablosu
-  try {
-    const contactRequests = await prisma.contactRequest.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-
-    for (const cr of contactRequests) {
-      if (!result.some((r) => r.id === cr.id || r.email.toLowerCase() === cr.email.toLowerCase())) {
-        result.push({
-          id: cr.id,
-          name: cr.name || cr.email.split("@")[0],
-          email: cr.email,
-          phone: cr.phone || undefined,
-          company: cr.company || undefined,
-          companyName: cr.company || undefined,
-          jobTitle: undefined,
-          campaignType: cr.requestedProduct || undefined,
-          productSlug: undefined,
-          productTitle: cr.requestedProduct || undefined,
-          requestedProduct: cr.requestedProduct || undefined,
-          message: cr.message || undefined,
-          notes: cr.message || undefined,
-          status: normalizeLeadStatus(cr.status),
-          source: "İletişim / Demo Talebi",
-          emailCount: 0,
-          createdAt: new Date(cr.createdAt).toISOString(),
-          updatedAt: new Date(cr.updatedAt).toISOString(),
-        });
-      }
-    }
-  } catch (err) {
-    // ContactRequest tablosu henüz migrate edilmediyse sessizce geç
-  }
-
-  return result.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 /**
- * Tekil Lead bulur (Sadece Prisma veritabanından)
+ * Tek bir Lead veya Quote kaydını ID ile getirir.
  */
-export async function findCrmLeadById(leadId: string): Promise<CrmLead | null> {
+export async function findCrmLeadById(id: string): Promise<CrmLeadRecord | null> {
   try {
-    const pl = await prisma.lead.findUnique({
-      where: { id: leadId },
-    });
-    if (pl) {
+    await connectMongoDB();
+    if (id.startsWith("quote_")) {
+      const rawId = id.replace("quote_", "");
+      const q: any = await Quote.findById(rawId).lean();
+      if (!q) return null;
       return {
-        id: pl.id,
-        name: pl.name || pl.email.split("@")[0],
-        email: pl.email,
-        phone: pl.phone || undefined,
-        company: pl.company || pl.companyName || undefined,
-        companyName: pl.companyName || pl.company || undefined,
-        jobTitle: pl.jobTitle || undefined,
-        campaignType: pl.campaignType || pl.requestedProduct || undefined,
-        productSlug: pl.productSlug || undefined,
-        productTitle: pl.productTitle || pl.requestedProduct || undefined,
-        requestedProduct: pl.requestedProduct || pl.campaignType || undefined,
-        message: pl.message || pl.notes || undefined,
-        budget: pl.budget || undefined,
-        notes: pl.notes || pl.message || undefined,
-        status: normalizeLeadStatus(pl.status),
-        source: pl.source || "Web Formu",
-        lastEmailedAt: pl.lastEmailedAt ? new Date(pl.lastEmailedAt).toISOString() : undefined,
-        emailCount: pl.emailCount ?? 0,
-        createdAt: new Date(pl.createdAt).toISOString(),
-        updatedAt: new Date(pl.updatedAt).toISOString(),
-      };
-    }
-  } catch (e) {
-    // Devam
-  }
-
-  try {
-    const cr = await prisma.contactRequest.findUnique({
-      where: { id: leadId },
-    });
-    if (cr) {
-      return {
-        id: cr.id,
-        name: cr.name || cr.email.split("@")[0],
-        email: cr.email,
-        phone: cr.phone || undefined,
-        company: cr.company || undefined,
-        companyName: cr.company || undefined,
-        campaignType: cr.requestedProduct || undefined,
-        productTitle: cr.requestedProduct || undefined,
-        requestedProduct: cr.requestedProduct || undefined,
-        message: cr.message || undefined,
-        notes: cr.message || undefined,
-        status: normalizeLeadStatus(cr.status),
-        source: "İletişim / Demo Talebi",
+        id,
+        name: q.name || "Müşteri",
+        company: "Teklif Talebi",
+        jobTitle: null,
+        email: q.email || "",
+        phone: q.phone || null,
+        campaignType: "Kurumsal Teklif",
+        requestedProduct: "Kurumsal Teklif",
+        productSlug: null,
+        productTitle: "Teklif Formu",
+        budget: null,
+        message: q.details || null,
+        notes: null,
+        status: mapQuoteStatusToLeadStage(q.status),
+        source: "Teklif Formu (Web)",
+        lastEmailedAt: null,
         emailCount: 0,
-        createdAt: new Date(cr.createdAt).toISOString(),
-        updatedAt: new Date(cr.updatedAt).toISOString(),
+        createdAt: q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString(),
+        _origin: "quote",
       };
     }
-  } catch (e) {
-    // Devam
-  }
 
-  return null;
+    const l: any = await Lead.findById(id).lean();
+    if (!l) return null;
+
+    return {
+      id: String(l._id),
+      name: l.name || l.email?.split("@")[0] || "İsimsiz",
+      company: l.company || l.companyName || "Kurumsal Şirket",
+      jobTitle: l.jobTitle || null,
+      email: l.email || "",
+      phone: l.phone || null,
+      campaignType: l.campaignType || l.requestedProduct || l.productTitle || "Genel",
+      requestedProduct: l.requestedProduct || l.campaignType || l.productTitle || "Genel",
+      productSlug: l.productSlug || null,
+      productTitle: l.productTitle || l.requestedProduct || null,
+      budget: l.budget || null,
+      message: l.message || null,
+      notes: l.notes || null,
+      status: (l.status as LeadStage) || "NEW",
+      source: l.source || "Web Formu",
+      lastEmailedAt: l.lastEmailedAt ? new Date(l.lastEmailedAt).toISOString() : null,
+      emailCount: Number(l.emailCount || 0),
+      createdAt: l.createdAt ? new Date(l.createdAt).toISOString() : new Date().toISOString(),
+      _origin: "lead",
+    };
+  } catch (err) {
+    console.error("[CRM Service] findCrmLeadById hatası:", err);
+    return null;
+  }
 }
 
 /**
- * Kanban board veya Data Table üzerinden Lead aşamasını Prisma veritabanında günceller.
+ * Lead veya Quote durumunu MongoDB'de günceller.
  */
 export async function updateLeadStage(
-  leadId: string,
-  newStatus: CrmStage,
-  extraData?: { lastEmailedAt?: Date; incrementEmailCount?: boolean }
-): Promise<{ success: boolean; status: LeadStatus }> {
-  const normalized = normalizeLeadStatus(newStatus);
-
+  id: string,
+  status: LeadStage,
+  extras?: {
+    notes?: string;
+    incrementEmailCount?: boolean;
+    lastEmailedAt?: Date;
+  },
+): Promise<CrmLeadRecord | null> {
   try {
-    const updatePayload: any = {
-      status: normalized,
-      updatedAt: new Date(),
-    };
-    if (extraData?.lastEmailedAt) {
-      updatePayload.lastEmailedAt = extraData.lastEmailedAt;
-    }
-    if (extraData?.incrementEmailCount) {
-      updatePayload.emailCount = { increment: 1 };
-    }
-
-    await prisma.lead.update({
-      where: { id: leadId },
-      data: updatePayload,
-    });
-  } catch (err) {
-    // Eğer kayıt ContactRequest tablosundaysa onu güncelle
-    try {
-      await prisma.contactRequest.update({
-        where: { id: leadId },
-        data: {
-          status: normalized,
-          updatedAt: new Date(),
-        },
+    await connectMongoDB();
+    if (id.startsWith("quote_")) {
+      const rawId = id.replace("quote_", "");
+      await Quote.findByIdAndUpdate(rawId, {
+        status: mapLeadStageToQuoteStatus(status),
       });
-    } catch (crErr) {
-      console.warn("[CrmService] Lead durum güncelleme uyarısı:", crErr);
+      return findCrmLeadById(id);
     }
-  }
 
-  return { success: true, status: normalized };
+    const updateDoc: Record<string, any> = { status };
+    if (extras?.notes !== undefined) updateDoc.notes = extras.notes;
+    if (extras?.lastEmailedAt) updateDoc.lastEmailedAt = extras.lastEmailedAt;
+
+    const mongoUpdate: Record<string, any> = { $set: updateDoc };
+    if (extras?.incrementEmailCount) {
+      mongoUpdate.$inc = { emailCount: 1 };
+    }
+
+    await Lead.findByIdAndUpdate(id, mongoUpdate);
+    return findCrmLeadById(id);
+  } catch (err) {
+    console.error("[CRM Service] updateLeadStage hatası:", err);
+    return null;
+  }
 }
 
 /**
- * Yeni bir müşteri adayını (Lead) doğrudan Prisma veritabanına kaydeder.
+ * Yeni CRM Lead'i MongoDB'ye ekler.
  */
 export async function createCrmLead(data: {
   name: string;
-  email: string;
-  phone?: string;
   company?: string;
   companyName?: string;
   jobTitle?: string;
+  email: string;
+  phone?: string;
   campaignType?: string;
+  requestedProduct?: string;
   productSlug?: string;
   productTitle?: string;
-  requestedProduct?: string;
-  message?: string;
   budget?: string;
+  message?: string;
   notes?: string;
   source?: string;
-  status?: CrmStage;
-}): Promise<CrmLead> {
-  const cleanCompany = data.company || data.companyName || undefined;
-  const cleanCampaign = data.campaignType || data.productTitle || data.requestedProduct || undefined;
-  const requestedProd = data.requestedProduct || data.campaignType || data.productTitle || undefined;
-  const contentMessage = data.message || data.notes || undefined;
-  const normalizedStatus = normalizeLeadStatus(data.status || "NEW");
-
-  const prismaCreated = await prisma.lead.create({
-    data: {
-      name: data.name,
-      email: data.email.trim().toLowerCase(),
-      phone: data.phone,
-      company: cleanCompany,
-      companyName: cleanCompany,
-      jobTitle: data.jobTitle,
-      campaignType: cleanCampaign,
-      productSlug: data.productSlug,
-      productTitle: data.productTitle || cleanCampaign,
-      requestedProduct: requestedProd,
-      message: contentMessage,
-      budget: data.budget,
-      notes: data.notes || data.message,
-      status: normalizedStatus,
-      source: data.source || "Web Formu",
-    },
+  status?: LeadStage;
+}): Promise<CrmLeadRecord> {
+  await connectMongoDB();
+  const resolvedCompany = data.company || data.companyName || "Kurumsal Şirket";
+  const created: any = await Lead.create({
+    name: data.name,
+    company: resolvedCompany,
+    companyName: resolvedCompany,
+    jobTitle: data.jobTitle || null,
+    email: data.email,
+    phone: data.phone || null,
+    campaignType: data.campaignType || data.requestedProduct || "Nexa ERP",
+    requestedProduct: data.requestedProduct || data.campaignType || "Nexa ERP",
+    productSlug: data.productSlug || null,
+    productTitle: data.productTitle || data.requestedProduct || null,
+    budget: data.budget || null,
+    message: data.message || null,
+    notes: data.notes || null,
+    source: data.source || "Manuel",
+    status: data.status ? normalizeLeadStatus(data.status) : "NEW",
+    emailCount: 0,
   });
 
   return {
-    id: prismaCreated.id,
-    name: prismaCreated.name || data.name,
-    email: prismaCreated.email,
-    phone: prismaCreated.phone || undefined,
-    company: prismaCreated.company || undefined,
-    companyName: prismaCreated.companyName || undefined,
-    jobTitle: prismaCreated.jobTitle || undefined,
-    campaignType: prismaCreated.campaignType || undefined,
-    productSlug: prismaCreated.productSlug || undefined,
-    productTitle: prismaCreated.productTitle || undefined,
-    requestedProduct: prismaCreated.requestedProduct || undefined,
-    message: prismaCreated.message || undefined,
-    budget: prismaCreated.budget || undefined,
-    notes: prismaCreated.notes || undefined,
-    status: normalizeLeadStatus(prismaCreated.status),
-    source: prismaCreated.source || "Web Formu",
-    emailCount: prismaCreated.emailCount ?? 0,
-    createdAt: new Date(prismaCreated.createdAt).toISOString(),
-    updatedAt: new Date(prismaCreated.updatedAt).toISOString(),
+    id: String(created._id),
+    name: created.name || created.email,
+    company: created.company || "Kurumsal Şirket",
+    jobTitle: created.jobTitle || null,
+    email: created.email,
+    phone: created.phone || null,
+    campaignType: created.campaignType || "Nexa ERP",
+    requestedProduct: created.requestedProduct || "Nexa ERP",
+    productSlug: created.productSlug || null,
+    productTitle: created.productTitle || null,
+    budget: created.budget || null,
+    message: created.message || null,
+    notes: created.notes || null,
+    status: (created.status as LeadStage) || "NEW",
+    source: created.source || "Manuel",
+    lastEmailedAt: null,
+    emailCount: 0,
+    createdAt: created.createdAt ? new Date(created.createdAt).toISOString() : new Date().toISOString(),
+    _origin: "lead",
   };
 }
 
 /**
- * Bir Lead kaydını Prisma veritabanından siler.
+ * CRM Lead veya Quote kaydını siler.
  */
-export async function deleteCrmLead(leadId: string): Promise<boolean> {
+export async function deleteCrmLead(id: string): Promise<boolean> {
   try {
-    await prisma.lead.delete({ where: { id: leadId } });
-    return true;
-  } catch (e) {
-    try {
-      await prisma.contactRequest.delete({ where: { id: leadId } });
+    await connectMongoDB();
+    if (id.startsWith("quote_")) {
+      const rawId = id.replace("quote_", "");
+      await Quote.findByIdAndDelete(rawId);
       return true;
-    } catch (crErr) {
-      console.warn("[CrmService] Lead silme uyarısı:", crErr);
-      return false;
     }
+    await Lead.findByIdAndDelete(id);
+    return true;
+  } catch (err) {
+    console.error("[CRM Service] deleteCrmLead hatası:", err);
+    return false;
   }
 }
