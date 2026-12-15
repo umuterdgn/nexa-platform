@@ -143,7 +143,7 @@ export function Navbar() {
     setOpenMobile(false);
   }, [pathname]);
 
-  if (pathname?.startsWith("/admin")) {
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/hq")) {
     return null;
   }
 

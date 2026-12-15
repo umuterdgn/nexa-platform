@@ -15,6 +15,8 @@ export default function robots(): MetadataRoute.Robots {
   const disallowedPaths = [
     "/admin",
     "/admin/*",
+    "/hq",
+    "/hq/*",
     "/api",
     "/api/*",
     "/checkout/*",
