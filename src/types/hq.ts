@@ -14,6 +14,9 @@ export interface HqOverview {
   open_prs: number;
   synced_repos: number;
   total_lessons: number;
+  active_jobs?: number;
+  active_skills?: number;
+  total_skills?: number;
   devops_status: HqDevopsStatus;
   ram_used_pct: number;
   disk_used_pct: number;
@@ -73,6 +76,11 @@ export interface HqRepo {
   last_scanned_at: string | null;
   last_audited_at: string | null;
   architecture_summary: string;
+  project_name?: string | null;
+  linked_project?: string | null;
+  is_linked?: boolean;
+  is_hidden_product?: boolean;
+  visibility?: string;
 }
 
 export interface HqTicket {
@@ -87,6 +95,79 @@ export interface HqTicket {
   created_at: string;
 }
 
+export interface HqEmail {
+  id: string | number;
+  direction: "outbound" | "inbound" | string;
+  project_name: string;
+  company_name: string;
+  contact_email: string;
+  from_email: string;
+  subject: string;
+  body: string;
+  status: string;
+  created_at: string;
+}
+
+export interface HqLead {
+  id: string | number;
+  company_name?: string;
+  name?: string;
+  contact_name?: string;
+  email?: string;
+  contact_email?: string;
+  project_name?: string;
+  source?: string;
+  score?: number;
+  stage?: string;
+  status?: string;
+  created_at?: string;
+}
+
+export type HqJobType = "sync_github" | "scan_repo" | "audit_repo" | "develop";
+
+export interface HqJob {
+  id: string | number;
+  job_type: HqJobType | string;
+  repo_full_name: string | null;
+  title: string | null;
+  instructions: string | null;
+  source_type: string | null;
+  status: "pending" | "running" | "done" | "failed" | string;
+  error_text: string | null;
+  result_json: unknown;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HqLesson {
+  id: string | number;
+  dept: string;
+  lesson_type: string;
+  project_name: string | null;
+  lesson_text: string;
+  created_at: string;
+}
+
+export interface HqPerformance {
+  dept?: string;
+  metric?: string;
+  score?: number;
+  summary?: string;
+  [key: string]: unknown;
+}
+
+export interface HqSkill {
+  id: string | number;
+  skill_key: string;
+  name: string;
+  dept: string;
+  source_repo: string;
+  install_status: string;
+  description: string;
+  sprint: string | number;
+  verified_at: string | null;
+}
+
 export interface HqDashboardResponse {
   ok: boolean;
   fetchedAt: string;
@@ -96,6 +177,11 @@ export interface HqDashboardResponse {
   prs: HqPr[];
   repos: HqRepo[];
   tickets: HqTicket[];
+  emails: HqEmail[];
+  leads: HqLead[];
+  jobs: HqJob[];
+  lessons: HqLesson[];
+  performance: HqPerformance[];
+  skills: HqSkill[];
   errors: Record<string, string>;
 }
-

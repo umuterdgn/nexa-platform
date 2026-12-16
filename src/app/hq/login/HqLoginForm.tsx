@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, ShieldCheck, Loader2, AlertCircle, ArrowRight } from "lucide-react";
+import { Lock, Shield, Loader2, AlertCircle, ArrowRight } from "lucide-react";
 
 export function HqLoginForm() {
   const router = useRouter();
@@ -38,36 +38,30 @@ export function HqLoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B132B] flex items-center justify-center px-4 py-12 relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 h-96 w-[600px] bg-[#14B8A6]/10 blur-[140px]" />
-      </div>
-
-      <div className="relative w-full max-w-md border border-slate-800 bg-slate-950/90 p-8 shadow-2xl">
-        <div className="flex items-center gap-3 pb-6 border-b border-slate-800">
-          <div className="h-10 w-10 border border-[#14B8A6]/40 bg-[#14B8A6]/10 flex items-center justify-center text-[#14B8A6]">
-            <ShieldCheck className="w-5 h-5" />
+    <div className="min-h-screen bg-[#000000] flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-[380px] rounded-2xl border border-white/[0.08] bg-[#141417]/90 backdrop-blur-xl p-7 shadow-2xl">
+        <div className="flex flex-col items-center text-center pb-6 border-b border-white/[0.08]">
+          <div className="h-12 w-12 rounded-2xl bg-[#0A84FF]/15 border border-[#0A84FF]/25 flex items-center justify-center text-[#0A84FF] mb-3.5">
+            <Shield className="w-6 h-6" />
           </div>
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#14B8A6]">
-              NEXA HOLDING &bull; YETKİLİ ERİŞİM
-            </p>
-            <h1 className="text-lg font-bold tracking-tight text-white">
-              Komuta Kokpiti Girişi
-            </h1>
-          </div>
+          <h1 className="text-xl font-semibold tracking-tight text-white">
+            Nexa Holding HQ
+          </h1>
+          <p className="mt-1 text-xs text-zinc-400">
+            Komuta Kokpiti &bull; Yetkili Yönetici Girişi
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div className="space-y-1.5">
             <label
               htmlFor="hq-password"
-              className="block text-xs font-mono uppercase tracking-wider text-slate-400"
+              className="block text-xs font-medium text-zinc-400"
             >
               Yönetici Şifresi
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 id="hq-password"
                 type="password"
@@ -76,14 +70,14 @@ export function HqLoginForm() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••••••"
-                className="w-full border border-slate-800 bg-[#0B132B] pl-10 pr-4 py-3 text-sm text-white placeholder-slate-600 focus:border-[#14B8A6] focus:outline-none transition"
+                placeholder="Şifrenizi girin"
+                className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] pl-10 pr-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#0A84FF] focus:outline-none transition"
               />
             </div>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+            <div className="flex items-start gap-2 rounded-xl border border-[#FF453A]/30 bg-[#FF453A]/10 px-3.5 py-2.5 text-xs text-[#FF453A]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -92,7 +86,7 @@ export function HqLoginForm() {
           <button
             type="submit"
             disabled={loading || !password}
-            className="w-full py-3 bg-[#14B8A6] hover:bg-teal-400 text-slate-950 font-bold text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 text-white font-medium text-sm flex items-center justify-center gap-2 transition disabled:opacity-40 cursor-pointer"
           >
             {loading ? (
               <>
@@ -101,19 +95,17 @@ export function HqLoginForm() {
               </>
             ) : (
               <>
-                <span>Kokpite Bağlan</span>
+                <span>Giriş Yap</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-500">
-          <span>HMAC-SHA256 Oturum</span>
-          <span>12 Departman &bull; Canlı Proxy</span>
-        </div>
+        <p className="mt-6 text-center text-[11px] text-zinc-500">
+          12 Departman &bull; Uçtan Uca İmzalı Oturum
+        </p>
       </div>
     </div>
   );
 }
-

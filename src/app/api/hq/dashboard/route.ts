@@ -8,6 +8,12 @@ import type {
   HqPr,
   HqRepo,
   HqTicket,
+  HqEmail,
+  HqLead,
+  HqJob,
+  HqLesson,
+  HqPerformance,
+  HqSkill,
 } from "@/types/hq";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +34,10 @@ export async function GET() {
     prsRes,
     reposRes,
     ticketsRes,
+    emailsRes,
+    jobsRes,
+    lessonsRes,
+    skillsRes,
   ] = await Promise.allSettled([
     hqVpsFetch<{ ok: boolean; overview: HqOverview }>("/hq/overview"),
     hqVpsFetch<{ ok: boolean; tasks: HqTask[] }>("/hq/tasks"),
@@ -35,6 +45,10 @@ export async function GET() {
     hqVpsFetch<{ ok: boolean; prs: HqPr[] }>("/hq/prs"),
     hqVpsFetch<{ ok: boolean; repos: HqRepo[] }>("/hq/repos"),
     hqVpsFetch<{ ok: boolean; tickets: HqTicket[] }>("/hq/tickets"),
+    hqVpsFetch<{ ok: boolean; emails: HqEmail[]; leads?: HqLead[] }>("/hq/emails"),
+    hqVpsFetch<{ ok: boolean; jobs: HqJob[] }>("/hq/jobs"),
+    hqVpsFetch<{ ok: boolean; lessons: HqLesson[]; performance?: HqPerformance[] }>("/hq/lessons"),
+    hqVpsFetch<{ ok: boolean; skills: HqSkill[] }>("/hq/skills"),
   ]);
 
   const errors: Record<string, string> = {};
@@ -79,8 +93,46 @@ export async function GET() {
         ? ((errors.tickets = ticketsRes.reason?.message || "Destek biletleri alınamadı"), [])
         : [];
 
+  const emails =
+    emailsRes.status === "fulfilled" && Array.isArray(emailsRes.value?.emails)
+      ? emailsRes.value.emails
+      : emailsRes.status === "rejected"
+        ? ((errors.emails = emailsRes.reason?.message || "E-postalar alınamadı"), [])
+        : [];
+
+  const leads =
+    emailsRes.status === "fulfilled" && Array.isArray(emailsRes.value?.leads)
+      ? emailsRes.value.leads
+      : [];
+
+  const jobs =
+    jobsRes.status === "fulfilled" && Array.isArray(jobsRes.value?.jobs)
+      ? jobsRes.value.jobs
+      : jobsRes.status === "rejected"
+        ? ((errors.jobs = jobsRes.reason?.message || "İş kuyruğu alınamadı"), [])
+        : [];
+
+  const lessons =
+    lessonsRes.status === "fulfilled" && Array.isArray(lessonsRes.value?.lessons)
+      ? lessonsRes.value.lessons
+      : lessonsRes.status === "rejected"
+        ? ((errors.lessons = lessonsRes.reason?.message || "Öğrenme kayıtları alınamadı"), [])
+        : [];
+
+  const performance =
+    lessonsRes.status === "fulfilled" && Array.isArray(lessonsRes.value?.performance)
+      ? lessonsRes.value.performance
+      : [];
+
+  const skills =
+    skillsRes.status === "fulfilled" && Array.isArray(skillsRes.value?.skills)
+      ? skillsRes.value.skills
+      : skillsRes.status === "rejected"
+        ? ((errors.skills = skillsRes.reason?.message || "Ajan yetenekleri alınamadı"), [])
+        : [];
+
   const payload: HqDashboardResponse = {
-    ok: Object.keys(errors).length < 6,
+    ok: Object.keys(errors).length < 10,
     fetchedAt: new Date().toISOString(),
     overview,
     tasks,
@@ -88,6 +140,12 @@ export async function GET() {
     prs,
     repos,
     tickets,
+    emails,
+    leads,
+    jobs,
+    lessons,
+    performance,
+    skills,
     errors,
   };
 
@@ -95,4 +153,3 @@ export async function GET() {
     headers: { "Cache-Control": "no-store" },
   });
 }
-

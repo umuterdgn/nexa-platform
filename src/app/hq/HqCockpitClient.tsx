@@ -3,27 +3,34 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Activity,
+  LayoutGrid,
+  CheckSquare,
+  Mail,
+  GitPullRequest,
+  Lightbulb,
+  FolderGit2,
+  Sparkles,
   RefreshCw,
   LogOut,
-  TrendingUp,
-  Users,
-  CheckSquare,
-  Lightbulb,
-  GitPullRequest,
-  Database,
-  LifeBuoy,
-  ExternalLink,
+  Menu,
+  X,
   Search,
+  ExternalLink,
   AlertTriangle,
   ArrowRight,
   ArrowLeft,
   Check,
   Clock,
-  X,
+  Send,
+  Play,
+  Terminal,
+  BookOpen,
+  LifeBuoy,
+  Inbox,
+  FileCode2,
+  Loader2,
   Cpu,
   HardDrive,
-  FileCode2,
 } from "lucide-react";
 import type {
   HqDashboardResponse,
@@ -31,9 +38,19 @@ import type {
   HqTaskStatus,
   HqProposal,
   HqProposalDecision,
+  HqEmail,
+  HqJobType,
+  HqRepo,
 } from "@/types/hq";
 
-type TabId = "kanban" | "proposals" | "prs" | "repos" | "tickets";
+type ViewId =
+  | "overview"
+  | "kanban"
+  | "mail"
+  | "jobs"
+  | "proposals"
+  | "repos"
+  | "skills";
 
 function formatTry(val?: number | null): string {
   const num = Number(val ?? 0);
@@ -57,48 +74,57 @@ function formatDateTr(iso?: string | null): string {
   });
 }
 
-function getPriorityBadgeClass(priority?: string): string {
+function getPriorityStyle(priority?: string): string {
   const p = String(priority || "").toLowerCase();
   if (p === "critical" || p === "p1") {
-    return "border-red-500/40 bg-red-500/15 text-red-300";
+    return "bg-[#FF453A]/15 text-[#FF453A] border-[#FF453A]/25";
   }
   if (p === "high" || p === "p2") {
-    return "border-orange-500/40 bg-orange-500/15 text-orange-300";
+    return "bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/25";
   }
   if (p === "medium" || p === "p3") {
-    return "border-sky-500/40 bg-sky-500/15 text-sky-300";
+    return "bg-[#0A84FF]/15 text-[#0A84FF] border-[#0A84FF]/25";
   }
-  return "border-slate-700 bg-slate-800/80 text-slate-300";
+  return "bg-white/[0.06] text-zinc-300 border-white/[0.08]";
 }
 
-function getDevopsBadge(status?: string) {
-  const s = String(status || "unknown").toLowerCase();
+function getJobStatusStyle(status?: string): { cls: string; label: string } {
+  const s = String(status || "").toLowerCase();
+  if (s === "done" || s === "completed" || s === "success") {
+    return { cls: "bg-[#30D158]/15 text-[#30D158] border-[#30D158]/25", label: "Tamamlandı" };
+  }
+  if (s === "running" || s === "in_progress") {
+    return { cls: "bg-[#0A84FF]/15 text-[#0A84FF] border-[#0A84FF]/25", label: "Çalışıyor" };
+  }
+  if (s === "failed" || s === "error") {
+    return { cls: "bg-[#FF453A]/15 text-[#FF453A] border-[#FF453A]/25", label: "Hata" };
+  }
+  return { cls: "bg-[#FF9F0A]/15 text-[#FF9F0A] border-[#FF9F0A]/25", label: "Bekliyor" };
+}
+
+function getDevopsMeta(status?: string) {
+  const s = String(status || "").toLowerCase();
   if (s === "healthy") {
-    return {
-      label: "SAĞLIKLI",
-      dot: "bg-emerald-400",
-      box: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
-    };
+    return { dot: "bg-[#30D158]", text: "text-[#30D158]", label: "Sağlıklı" };
   }
   if (s === "warning") {
-    return {
-      label: "UYARI",
-      dot: "bg-amber-400",
-      box: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-    };
+    return { dot: "bg-[#FF9F0A]", text: "text-[#FF9F0A]", label: "Uyarı" };
   }
   if (s === "critical") {
-    return {
-      label: "KRİTİK",
-      dot: "bg-red-500",
-      box: "border-red-500/40 bg-red-500/10 text-red-300",
-    };
+    return { dot: "bg-[#FF453A]", text: "text-[#FF453A]", label: "Kritik" };
   }
-  return {
-    label: "BİLİNMİYOR",
-    dot: "bg-slate-400",
-    box: "border-slate-700 bg-slate-800 text-slate-300",
-  };
+  return { dot: "bg-zinc-500", text: "text-zinc-400", label: "Bilinmiyor" };
+}
+
+function isRepoLinked(repo: HqRepo): boolean {
+  if (typeof repo.is_linked === "boolean") return repo.is_linked;
+  if (typeof repo.is_hidden_product === "boolean") return !repo.is_hidden_product;
+  return Boolean(repo.project_name || repo.linked_project);
+}
+
+function isSkillActive(status?: string): boolean {
+  const s = String(status || "").toLowerCase();
+  return s === "active" || s === "installed" || s === "verified" || s === "aktif";
 }
 
 export function HqCockpitClient() {
@@ -107,22 +133,39 @@ export function HqCockpitClient() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [activeTab, setActiveTab] = useState<TabId>("kanban");
-  const [actionMessage, setActionMessage] = useState<{
-    type: "ok" | "err";
-    text: string;
-  } | null>(null);
+  const [activeView, setActiveView] = useState<ViewId>("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  // Filtreler
+  // Hızlı Komut (Overview)
+  const [quickRepo, setQuickRepo] = useState("");
+  const [showDevForm, setShowDevForm] = useState(false);
+  const [devTitle, setDevTitle] = useState("");
+  const [devInstructions, setDevInstructions] = useState("");
+  const [submittingJob, setSubmittingJob] = useState(false);
+
+  // Kanban filtreleri & aksiyonlar
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [projectFilter, setProjectFilter] = useState("ALL");
-  const [repoSearch, setRepoSearch] = useState("");
   const [busyTaskIds, setBusyTaskIds] = useState<Record<string, boolean>>({});
   const [busyProposalIds, setBusyProposalIds] = useState<Record<string, boolean>>({});
+  const [auditingRepos, setAuditingRepos] = useState<Record<string, boolean>>({});
 
-  const showNotice = (type: "ok" | "err", text: string) => {
-    setActionMessage({ type, text });
-    setTimeout(() => setActionMessage(null), 4000);
+  // Mail & Satış Akışı
+  const [mailSubTab, setMailSubTab] = useState<"emails" | "leads">("emails");
+  const [selectedEmail, setSelectedEmail] = useState<HqEmail | null>(null);
+
+  // Repo Hafızası
+  const [repoSearch, setRepoSearch] = useState("");
+  const [repoFilter, setRepoFilter] = useState<"all" | "hidden" | "linked">("all");
+
+  // Yetenekler (Sprint & Dept filtresi)
+  const [sprintFilter, setSprintFilter] = useState<string>("ALL");
+  const [skillDeptFilter, setSkillDeptFilter] = useState<string>("ALL");
+
+  const notify = (type: "ok" | "err", text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 4000);
   };
 
   const fetchDashboard = useCallback(
@@ -136,15 +179,18 @@ export function HqCockpitClient() {
         }
         const json: HqDashboardResponse = await res.json();
         setData(json);
+        if (!quickRepo && json.repos?.length > 0) {
+          setQuickRepo(json.repos[0].repo_full_name);
+        }
       } catch (err) {
         console.error("[HQ Cockpit] Veri alınamadı:", err);
-        showNotice("err", "Kokpit verileri alınırken bağlantı hatası oluştu.");
+        notify("err", "Kokpit verileri alınırken bağlantı hatası oluştu.");
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [router],
+    [router, quickRepo],
   );
 
   useEffect(() => {
@@ -153,10 +199,8 @@ export function HqCockpitClient() {
 
   useEffect(() => {
     if (!autoRefresh) return;
-    const timer = setInterval(() => {
-      fetchDashboard(false);
-    }, 60_000);
-    return () => clearInterval(timer);
+    const id = setInterval(() => fetchDashboard(false), 60_000);
+    return () => clearInterval(id);
   }, [autoRefresh, fetchDashboard]);
 
   const handleLogout = async () => {
@@ -165,26 +209,82 @@ export function HqCockpitClient() {
     router.refresh();
   };
 
-  // Optimist Kanban Görev Durumu Güncelleme
-  const handleTaskStatusChange = async (task: HqTask, nextStatus: HqTaskStatus) => {
-    const taskKey = String(task.id);
-    if (!data || busyTaskIds[taskKey]) return;
+  const triggerJob = async (payload: {
+    job_type: HqJobType;
+    repo_full_name?: string;
+    title?: string;
+    instructions?: string;
+  }) => {
+    setSubmittingJob(true);
+    try {
+      const res = await fetch("/api/hq/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) {
+        router.replace("/hq/login");
+        return false;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "İş kuyruğa eklenemedi.");
+      }
+      notify("ok", `İş kuyruğa eklendi (${payload.job_type}).`);
+      fetchDashboard(false);
+      return true;
+    } catch (err: any) {
+      notify("err", err?.message || "İş başlatılamadı.");
+      return false;
+    } finally {
+      setSubmittingJob(false);
+    }
+  };
 
-    const previousTasks = data.tasks;
-    setBusyTaskIds((prev) => ({ ...prev, [taskKey]: true }));
+  const handleRepoAudit = async (repoFullName: string) => {
+    setAuditingRepos((prev) => ({ ...prev, [repoFullName]: true }));
+    await triggerJob({ job_type: "audit_repo", repo_full_name: repoFullName });
+    setAuditingRepos((prev) => ({ ...prev, [repoFullName]: false }));
+  };
+
+  const handleDevelopSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickRepo) {
+      notify("err", "Lütfen bir hedef repo seçin.");
+      return;
+    }
+    const ok = await triggerJob({
+      job_type: "develop",
+      repo_full_name: quickRepo,
+      title: devTitle.trim(),
+      instructions: devInstructions.trim(),
+    });
+    if (ok) {
+      setDevTitle("");
+      setDevInstructions("");
+      setShowDevForm(false);
+    }
+  };
+
+  const handleTaskStatus = async (task: HqTask, nextStatus: HqTaskStatus) => {
+    const key = String(task.id);
+    if (!data || busyTaskIds[key]) return;
+
+    const prevTasks = data.tasks;
+    setBusyTaskIds((p) => ({ ...p, [key]: true }));
     setData((prev) =>
       prev
         ? {
             ...prev,
             tasks: prev.tasks.map((t) =>
-              String(t.id) === taskKey ? { ...t, status: nextStatus } : t,
+              String(t.id) === key ? { ...t, status: nextStatus } : t,
             ),
           }
         : prev,
     );
 
     try {
-      const res = await fetch(`/api/hq/tasks/${encodeURIComponent(taskKey)}/status`, {
+      const res = await fetch(`/api/hq/tasks/${encodeURIComponent(key)}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -194,29 +294,25 @@ export function HqCockpitClient() {
         return;
       }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || "Görev güncellenemedi.");
-      }
-      showNotice("ok", `Görev durumu güncellendi: ${task.title}`);
+      if (!res.ok || !json.ok) throw new Error(json.error || "Görev güncellenemedi.");
+      notify("ok", `Görev güncellendi: ${task.title}`);
     } catch (err: any) {
-      // Geri al (Rollback)
-      setData((prev) => (prev ? { ...prev, tasks: previousTasks } : prev));
-      showNotice("err", err?.message || "Görev durumu güncellenemedi.");
+      setData((prev) => (prev ? { ...prev, tasks: prevTasks } : prev));
+      notify("err", err?.message || "Görev durumu değiştirilemedi.");
     } finally {
-      setBusyTaskIds((prev) => ({ ...prev, [taskKey]: false }));
+      setBusyTaskIds((p) => ({ ...p, [key]: false }));
     }
   };
 
-  // Ar-Ge Öneri Karar İşlemi
   const handleProposalDecision = async (
-    proposal: HqProposal,
+    prop: HqProposal,
     decision: HqProposalDecision,
   ) => {
-    const key = String(proposal.id);
+    const key = String(prop.id);
     if (!data || busyProposalIds[key]) return;
 
-    const previousProposals = data.proposals;
-    setBusyProposalIds((prev) => ({ ...prev, [key]: true }));
+    const prevProposals = data.proposals;
+    setBusyProposalIds((p) => ({ ...p, [key]: true }));
     setData((prev) =>
       prev
         ? {
@@ -239,24 +335,22 @@ export function HqCockpitClient() {
         return;
       }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || "Karar iletilemedi.");
-      }
-      const labelMap: Record<HqProposalDecision, string> = {
+      if (!res.ok || !json.ok) throw new Error(json.error || "Karar iletilemedi.");
+      const labels: Record<HqProposalDecision, string> = {
         approved: "Onaylandı",
         deferred: "Ertelendi",
         rejected: "Reddedildi",
       };
-      showNotice("ok", `"${proposal.title}" — ${labelMap[decision]}.`);
+      notify("ok", `"${prop.title}" — ${labels[decision]}`);
     } catch (err: any) {
-      setData((prev) => (prev ? { ...prev, proposals: previousProposals } : prev));
-      showNotice("err", err?.message || "Öneri kararı iletilemedi.");
+      setData((prev) => (prev ? { ...prev, proposals: prevProposals } : prev));
+      notify("err", err?.message || "Öneri kararı iletilemedi.");
     } finally {
-      setBusyProposalIds((prev) => ({ ...prev, [key]: false }));
+      setBusyProposalIds((p) => ({ ...p, [key]: false }));
     }
   };
 
-  // Filtrelenmiş Görevler
+  // Türetilmiş listeler
   const departments = useMemo(() => {
     const set = new Set<string>();
     (data?.tasks || []).forEach((t) => t.source_dept && set.add(t.source_dept));
@@ -279,546 +373,1390 @@ export function HqCockpitClient() {
 
   const filteredRepos = useMemo(() => {
     const q = repoSearch.trim().toLowerCase();
-    if (!q) return data?.repos || [];
-    return (data?.repos || []).filter(
-      (r) =>
+    return (data?.repos || []).filter((r) => {
+      if (repoFilter === "linked" && !isRepoLinked(r)) return false;
+      if (repoFilter === "hidden" && isRepoLinked(r)) return false;
+      if (!q) return true;
+      return (
         r.repo_name?.toLowerCase().includes(q) ||
         r.repo_full_name?.toLowerCase().includes(q) ||
         r.primary_language?.toLowerCase().includes(q) ||
-        r.architecture_summary?.toLowerCase().includes(q),
-    );
-  }, [data?.repos, repoSearch]);
+        r.architecture_summary?.toLowerCase().includes(q)
+      );
+    });
+  }, [data?.repos, repoSearch, repoFilter]);
+
+  const skillDepts = useMemo(() => {
+    const set = new Set<string>();
+    (data?.skills || []).forEach((s) => s.dept && set.add(s.dept));
+    return Array.from(set).sort();
+  }, [data?.skills]);
+
+  const filteredSkills = useMemo(() => {
+    return (data?.skills || []).filter((s) => {
+      if (sprintFilter !== "ALL" && !String(s.sprint).includes(sprintFilter)) return false;
+      if (skillDeptFilter !== "ALL" && s.dept !== skillDeptFilter) return false;
+      return true;
+    });
+  }, [data?.skills, sprintFilter, skillDeptFilter]);
 
   const ov = data?.overview;
   const netCash = ov ? Number(ov.monthly_income || 0) - Number(ov.monthly_expense || 0) : 0;
-  const devops = getDevopsBadge(ov?.devops_status);
+  const devops = getDevopsMeta(ov?.devops_status);
   const errorEntries = Object.entries(data?.errors || {});
 
-  const tabs: { id: TabId; label: string; count: number; icon: React.ReactNode }[] = [
+  const activeSkillsCount =
+    ov?.active_skills ??
+    (data?.skills || []).filter((s) => isSkillActive(s.install_status)).length;
+  const totalSkillsCount = ov?.total_skills ?? (data?.skills?.length || 0);
+  const activeJobsCount =
+    ov?.active_jobs ??
+    (data?.jobs || []).filter((j) => ["pending", "running"].includes(String(j.status).toLowerCase()))
+      .length;
+
+  const navItems: { id: ViewId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: "overview", label: "Genel Bakış", icon: <LayoutGrid className="w-[17px] h-[17px]" /> },
     {
       id: "kanban",
-      label: "Kanban Görevler",
-      count: data?.tasks?.length || 0,
-      icon: <CheckSquare className="w-4 h-4" />,
+      label: "Görevler",
+      icon: <CheckSquare className="w-[17px] h-[17px]" />,
+      badge: ov?.open_tasks ?? data?.tasks?.length,
+    },
+    {
+      id: "mail",
+      label: "Mail & Satış",
+      icon: <Mail className="w-[17px] h-[17px]" />,
+      badge: data?.emails?.length,
+    },
+    {
+      id: "jobs",
+      label: "İş Kuyruğu & PR",
+      icon: <GitPullRequest className="w-[17px] h-[17px]" />,
+      badge: activeJobsCount || data?.prs?.length,
     },
     {
       id: "proposals",
-      label: "Ar-Ge & Fırsat Onayları",
-      count: data?.proposals?.length || 0,
-      icon: <Lightbulb className="w-4 h-4" />,
-    },
-    {
-      id: "prs",
-      label: "Otonom GitHub PR'ları",
-      count: data?.prs?.length || 0,
-      icon: <GitPullRequest className="w-4 h-4" />,
+      label: "Ar-Ge Onayları",
+      icon: <Lightbulb className="w-[17px] h-[17px]" />,
+      badge: ov?.pending_rd,
     },
     {
       id: "repos",
       label: "Repo Hafızası",
-      count: data?.repos?.length || 0,
-      icon: <Database className="w-4 h-4" />,
+      icon: <FolderGit2 className="w-[17px] h-[17px]" />,
+      badge: data?.repos?.length,
     },
     {
-      id: "tickets",
-      label: "Teknik Destek & SLA",
-      count: data?.tickets?.length || 0,
-      icon: <LifeBuoy className="w-4 h-4" />,
+      id: "skills",
+      label: "Yetenekler & SLA",
+      icon: <Sparkles className="w-[17px] h-[17px]" />,
+      badge: totalSkillsCount,
     },
   ];
 
+  const selectView = (id: ViewId) => {
+    setActiveView(id);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <div className="min-h-screen bg-[#0B132B] text-slate-100">
-      {/* ÜST KOMUTA ÇUBUĞU */}
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 border border-[#14B8A6]/50 bg-[#14B8A6]/10 flex items-center justify-center text-[#14B8A6] font-mono font-black text-sm">
-              HQ
+    <div className="min-h-screen bg-[#0A0A0C] text-zinc-100 flex">
+      {/* SOL KENAR ÇUBUĞU (macOS / iOS Sidebar - Masaüstü) */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 border-r border-white/[0.08] bg-[#000000]/95 backdrop-blur-xl px-3.5 py-5 justify-between z-30">
+        <div>
+          <div className="flex items-center gap-2.5 px-2.5 pb-5 mb-4 border-b border-white/[0.08]">
+            <div className="h-8 w-8 rounded-xl bg-[#0A84FF] flex items-center justify-center text-white text-xs font-semibold">
+              NH
             </div>
-            <div>
-              <h1 className="text-sm sm:text-base font-black tracking-wider text-white">
-                NEXA HOLDING — KOMUTA KOKPİTİ
-              </h1>
-              <p className="text-[11px] font-mono text-slate-400">
-                12 Departman Merkezi Operasyon{" "}
-                {data?.fetchedAt ? `• Son Güncelleme: ${formatDateTr(data.fetchedAt)}` : ""}
-              </p>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold tracking-tight text-white truncate">
+                Nexa Holding
+              </div>
+              <div className="text-[11px] text-zinc-500">Komuta Kokpiti</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Canlı DevOps Durum Rozeti */}
-            <div
-              className={`inline-flex items-center gap-2 border px-3 py-1.5 text-[11px] font-mono ${devops.box}`}
-            >
-              <span className={`h-2 w-2 rounded-full ${devops.dot} animate-pulse`} />
-              <span className="font-bold">DEVOPS: {devops.label}</span>
-              <span className="text-slate-400">|</span>
-              <span className="inline-flex items-center gap-1">
-                <Cpu className="w-3 h-3" /> RAM {ov ? `%${ov.ram_used_pct}` : "—"}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <HardDrive className="w-3 h-3" /> DİSK {ov ? `%${ov.disk_used_pct}` : "—"}
-              </span>
-            </div>
-
-            {/* 60 sn Otomatik Yenileme Anahtarı */}
-            <button
-              type="button"
-              onClick={() => setAutoRefresh((v) => !v)}
-              className={`inline-flex items-center gap-2 border px-3 py-1.5 text-[11px] font-mono transition cursor-pointer ${
-                autoRefresh
-                  ? "border-[#14B8A6]/50 bg-[#14B8A6]/15 text-[#14B8A6]"
-                  : "border-slate-700 bg-slate-900 text-slate-400"
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  autoRefresh ? "bg-[#14B8A6]" : "bg-slate-600"
-                }`}
-              />
-              <span>60 sn Oto-Yenile: {autoRefresh ? "AÇIK" : "KAPALI"}</span>
-            </button>
-
-            {/* Manuel Yenile */}
-            <button
-              type="button"
-              onClick={() => fetchDashboard(true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 border border-slate-700 bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-mono text-white transition disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#14B8A6] ${refreshing ? "animate-spin" : ""}`} />
-              <span>Yenile</span>
-            </button>
-
-            {/* Çıkış */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 text-xs font-mono text-red-300 transition cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Çıkış</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Aksiyon Bildirim Şeridi */}
-        {actionMessage && (
-          <div
-            className={`border px-4 py-2.5 text-xs font-mono flex items-center justify-between ${
-              actionMessage.type === "ok"
-                ? "border-[#14B8A6]/50 bg-[#14B8A6]/15 text-teal-200"
-                : "border-red-500/40 bg-red-500/15 text-red-200"
-            }`}
-          >
-            <span>{actionMessage.text}</span>
-            <button
-              type="button"
-              onClick={() => setActionMessage(null)}
-              className="text-current opacity-70 hover:opacity-100"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Kısmi Servis Hata Uyarısı */}
-        {errorEntries.length > 0 && (
-          <div className="border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 space-y-1">
-            <div className="flex items-center gap-2 font-mono font-bold uppercase">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <span>Bazı VPS Servislerinden Yanıt Alınamadı ({errorEntries.length}/6)</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-1 text-[11px] font-mono text-amber-300/90">
-              {errorEntries.map(([key, msg]) => (
-                <div key={key}>
-                  • <strong>{key}:</strong> {msg}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ÜST KPI ŞERİDİ (6 KART) */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-          {/* 1. Aktif MRR & Net Nakit */}
-          <div className="border border-slate-800 bg-slate-950/90 p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-400">
-              <span>Aktif MRR</span>
-              <TrendingUp className="w-4 h-4 text-[#14B8A6]" />
-            </div>
-            <div className="text-xl font-black font-mono text-white">
-              {ov ? formatTry(ov.active_mrr) : "—"}
-            </div>
-            <div className="text-[11px] font-mono">
-              <span className="text-slate-400">Net Nakit: </span>
-              <span className={netCash >= 0 ? "text-emerald-400 font-bold" : "text-red-400 font-bold"}>
-                {ov ? formatTry(netCash) : "—"}
-              </span>
-            </div>
-          </div>
-
-          {/* 2. Satış & Müşteriler */}
-          <div className="border border-slate-800 bg-slate-950/90 p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-400">
-              <span>Satış & Müşteriler</span>
-              <Users className="w-4 h-4 text-[#14B8A6]" />
-            </div>
-            <div className="text-xl font-black font-mono text-white">
-              {ov ? `${ov.active_clients} Abone` : "—"}
-            </div>
-            <div className="text-[11px] font-mono text-slate-400">
-              <span className="text-amber-400 font-bold">{ov?.hot_leads ?? 0} sıcak</span> /{" "}
-              {ov?.total_leads ?? 0} toplam lead
-            </div>
-          </div>
-
-          {/* 3. Açık Görevler */}
-          <div className="border border-slate-800 bg-slate-950/90 p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-400">
-              <span>Açık Görevler</span>
-              <CheckSquare className="w-4 h-4 text-sky-400" />
-            </div>
-            <div className="text-xl font-black font-mono text-white">
-              {ov ? ov.open_tasks : "—"}
-            </div>
-            <div className="text-[11px] font-mono text-slate-400">
-              Aktif Proje: {ov?.active_projects ?? 0}
-            </div>
-          </div>
-
-          {/* 4. Bekleyen Ar-Ge Fırsatları */}
-          <div className="border border-slate-800 bg-slate-950/90 p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-400">
-              <span>Bekleyen Ar-Ge</span>
-              <Lightbulb className="w-4 h-4 text-amber-400" />
-            </div>
-            <div className="text-xl font-black font-mono text-amber-300">
-              {ov ? ov.pending_rd : "—"}
-            </div>
-            <div className="text-[11px] font-mono text-slate-400">
-              Onay bekleyen fırsat
-            </div>
-          </div>
-
-          {/* 5. Teknik Destek & Açık PR */}
-          <div className="border border-slate-800 bg-slate-950/90 p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-400">
-              <span>Destek & Açık PR</span>
-              <GitPullRequest className="w-4 h-4 text-purple-400" />
-            </div>
-            <div className="text-xl font-black font-mono text-white">
-              {ov ? `${ov.open_tickets} Bilet` : "—"}
-            </div>
-            <div className="text-[11px] font-mono text-[#14B8A6]">
-              {ov?.open_prs ?? 0} açık otonom PR
-            </div>
-          </div>
-
-          {/* 6. Kod & Öğrenme Hafızası */}
-          <div className="border border-slate-800 bg-slate-950/90 p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase text-slate-400">
-              <span>Kod & Hafıza</span>
-              <Activity className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-xl font-black font-mono text-white">
-              {ov ? `${ov.synced_repos} Repo` : "—"}
-            </div>
-            <div className="text-[11px] font-mono text-slate-400">
-              {ov?.total_lessons ?? 0} öğrenilmiş kural
-            </div>
-          </div>
-        </section>
-
-        {/* 5 SEKMELİ OPERASYON ALANI */}
-        <section className="border border-slate-800 bg-slate-950/90">
-          {/* Sekme Çubuğu */}
-          <div className="flex flex-wrap border-b border-slate-800 bg-slate-950">
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const active = activeView === item.id;
               return (
                 <button
-                  key={tab.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 px-4 sm:px-5 py-3.5 text-xs font-mono uppercase tracking-wider border-b-2 transition cursor-pointer ${
+                  onClick={() => selectView(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition cursor-pointer ${
                     active
-                      ? "border-[#14B8A6] text-[#14B8A6] bg-[#0B132B]/70 font-bold"
-                      : "border-transparent text-slate-400 hover:text-white hover:bg-slate-900/60"
+                      ? "bg-[#0A84FF]/15 text-[#0A84FF]"
+                      : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
                   }`}
                 >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  <span className="px-1.5 py-0.5 text-[10px] bg-slate-900 border border-slate-800 text-slate-300">
-                    {tab.count}
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    <span>{item.label}</span>
                   </span>
+                  {typeof item.badge === "number" && item.badge > 0 && (
+                    <span
+                      className={`text-[11px] tabular-nums px-2 py-0.5 rounded-full ${
+                        active
+                          ? "bg-[#0A84FF]/20 text-[#0A84FF]"
+                          : "bg-white/[0.06] text-zinc-400"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
+          </nav>
+        </div>
+
+        <div className="pt-4 border-t border-white/[0.08] space-y-2 px-1">
+          <div className="flex items-center justify-between text-[11px] text-zinc-500 px-2">
+            <span>Sunucu Durumu</span>
+            <span className={`inline-flex items-center gap-1.5 font-medium ${devops.text}`}>
+              <span className={`h-2 w-2 rounded-full ${devops.dot}`} />
+              {devops.label}
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:bg-[#FF453A]/15 hover:text-[#FF453A] hover:border-[#FF453A]/25 py-2 text-xs font-medium text-zinc-400 transition cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Çıkış Yap</span>
+          </button>
+        </div>
+      </aside>
 
-          {/* Sekme İçerikleri */}
-          <div className="p-4 sm:p-6">
-            {loading ? (
-              <div className="py-20 text-center text-xs font-mono text-slate-400">
-                Holding kokpit verileri VPS üzerinden yükleniyor...
+      {/* MOBİL ÇEKMECE MENÜ */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="relative w-64 max-w-[80vw] bg-[#141417] border-r border-white/[0.08] p-4 flex flex-col justify-between z-10">
+            <div>
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.08]">
+                <span className="text-sm font-semibold text-white">Nexa Holding HQ</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-            ) : (
-              <>
-                {/* 1. KANBAN GÖREVLER */}
-                {activeTab === "kanban" && (
-                  <div className="space-y-5">
-                    <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-slate-800/80">
-                      <select
-                        value={deptFilter}
-                        onChange={(e) => setDeptFilter(e.target.value)}
-                        className="border border-slate-700 bg-[#0B132B] px-3 py-2 text-xs font-mono text-white focus:border-[#14B8A6] focus:outline-none"
+              <nav className="space-y-1">
+                {navItems.map((item) => {
+                  const active = activeView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectView(item.id)}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                        active
+                          ? "bg-[#0A84FF]/15 text-[#0A84FF]"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </span>
+                      {typeof item.badge === "number" && item.badge > 0 && (
+                        <span className="text-xs tabular-nums text-zinc-400">{item.badge}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] py-2.5 text-xs font-medium text-zinc-300"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Çıkış Yap</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ANA İÇERİK ALANI */}
+      <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
+        {/* SADE ÜST DURUM ÇUBUĞU */}
+        <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#0A0A0C]/85 backdrop-blur-xl">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden p-2 rounded-xl border border-white/[0.08] bg-zinc-900/75 text-zinc-300"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  {navItems.find((n) => n.id === activeView)?.label || "Komuta Kokpiti"}
+                </h1>
+                {data?.fetchedAt && (
+                  <p className="text-[11px] text-zinc-500 tabular-nums hidden sm:block">
+                    Son senkronizasyon: {formatDateTr(data.fetchedAt)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {/* DevOps Sağlık & Kaynak */}
+              <div className="hidden md:flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#141417] px-3.5 py-1.5 text-xs tabular-nums">
+                <span className={`inline-flex items-center gap-1.5 font-medium ${devops.text}`}>
+                  <span className={`h-2 w-2 rounded-full ${devops.dot}`} />
+                  {devops.label}
+                </span>
+                <span className="text-white/15">|</span>
+                <span className="inline-flex items-center gap-1 text-zinc-400">
+                  <Cpu className="w-3.5 h-3.5 text-zinc-500" />
+                  RAM <strong className="text-zinc-200">{ov ? `%${ov.ram_used_pct}` : "—"}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 text-zinc-400">
+                  <HardDrive className="w-3.5 h-3.5 text-zinc-500" />
+                  Disk <strong className="text-zinc-200">{ov ? `%${ov.disk_used_pct}` : "—"}</strong>
+                </span>
+              </div>
+
+              {/* 60 sn Oto-Yenile */}
+              <button
+                type="button"
+                onClick={() => setAutoRefresh((v) => !v)}
+                className={`hidden sm:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  autoRefresh
+                    ? "border-[#0A84FF]/30 bg-[#0A84FF]/10 text-[#0A84FF]"
+                    : "border-white/[0.08] bg-[#141417] text-zinc-400"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    autoRefresh ? "bg-[#0A84FF]" : "bg-zinc-600"
+                  }`}
+                />
+                <span>60sn</span>
+              </button>
+
+              {/* Yenile */}
+              <button
+                type="button"
+                onClick={() => fetchDashboard(true)}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-200 transition disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#0A84FF]" : "text-zinc-400"}`} />
+                <span className="hidden sm:inline">Yenile</span>
+              </button>
+
+              {/* Çıkış (küçük ekranlar için) */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="lg:hidden p-2 rounded-xl border border-white/[0.08] bg-[#141417] text-zinc-400 hover:text-[#FF453A]"
+                title="Çıkış Yap"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          {/* Bildirim */}
+          {toast && (
+            <div
+              className={`rounded-2xl border px-4 py-3 text-xs font-medium flex items-center justify-between ${
+                toast.type === "ok"
+                  ? "border-[#30D158]/30 bg-[#30D158]/10 text-[#30D158]"
+                  : "border-[#FF453A]/30 bg-[#FF453A]/10 text-[#FF453A]"
+              }`}
+            >
+              <span>{toast.text}</span>
+              <button type="button" onClick={() => setToast(null)}>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Kısmi VPS Hata Uyarısı */}
+          {errorEntries.length > 0 && (
+            <div className="rounded-2xl border border-[#FF9F0A]/25 bg-[#FF9F0A]/10 px-5 py-3.5 text-xs text-[#FF9F0A] space-y-1">
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Bazı VPS uçlarından yanıt alınamadı ({errorEntries.length}/10)</span>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-amber-200/80">
+                {errorEntries.map(([k, v]) => (
+                  <span key={k}>
+                    <strong>{k}:</strong> {v}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="py-24 flex flex-col items-center justify-center gap-3 text-zinc-400">
+              <Loader2 className="w-6 h-6 animate-spin text-[#0A84FF]" />
+              <span className="text-sm">Kokpit verileri senkronize ediliyor...</span>
+            </div>
+          ) : (
+            <>
+              {/* ============================================================
+                  1. GENEL BAKIŞ (KOMUTA)
+                 ============================================================ */}
+              {activeView === "overview" && (
+                <div className="space-y-6">
+                  {/* 6 KPI Kartı */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-5 space-y-2">
+                      <span className="text-xs font-medium text-zinc-400">
+                        Aktif MRR &amp; Aylık Net Nakit
+                      </span>
+                      <div className="text-2xl font-semibold tracking-tight text-white tabular-nums">
+                        {ov ? formatTry(ov.active_mrr) : "—"}
+                      </div>
+                      <div className="text-xs text-zinc-400 tabular-nums">
+                        Net Nakit:{" "}
+                        <span
+                          className={
+                            netCash >= 0
+                              ? "text-[#30D158] font-medium"
+                              : "text-[#FF453A] font-medium"
+                          }
+                        >
+                          {ov ? formatTry(netCash) : "—"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-5 space-y-2">
+                      <span className="text-xs font-medium text-zinc-400">
+                        Satış &amp; Müşteri Akışı
+                      </span>
+                      <div className="text-2xl font-semibold tracking-tight text-white tabular-nums">
+                        {ov ? `${ov.active_clients} Abone` : "—"}
+                      </div>
+                      <div className="text-xs text-zinc-400 tabular-nums">
+                        <span className="text-[#FF9F0A] font-medium">
+                          {ov?.hot_leads ?? 0} sıcak
+                        </span>{" "}
+                        / {ov?.total_leads ?? 0} toplam lead
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-5 space-y-2">
+                      <span className="text-xs font-medium text-zinc-400">
+                        Açık Görev &amp; İş Kuyruğu
+                      </span>
+                      <div className="text-2xl font-semibold tracking-tight text-white tabular-nums">
+                        {ov ? `${ov.open_tasks} Görev` : "—"}
+                      </div>
+                      <div className="text-xs text-zinc-400 tabular-nums">
+                        Kuyrukta aktif iş:{" "}
+                        <span className="text-[#0A84FF] font-medium">{activeJobsCount}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-5 space-y-2">
+                      <span className="text-xs font-medium text-zinc-400">
+                        Bekleyen Ar-Ge Fırsatları
+                      </span>
+                      <div className="text-2xl font-semibold tracking-tight text-white tabular-nums">
+                        {ov ? ov.pending_rd : "—"}
+                      </div>
+                      <div className="text-xs text-zinc-400">
+                        Yönetici onayı bekleyen öneri
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-5 space-y-2">
+                      <span className="text-xs font-medium text-zinc-400">
+                        Teknik Destek &amp; Otonom PR
+                      </span>
+                      <div className="text-2xl font-semibold tracking-tight text-white tabular-nums">
+                        {ov ? `${ov.open_tickets} Bilet` : "—"}
+                      </div>
+                      <div className="text-xs text-zinc-400 tabular-nums">
+                        Açık Pull Request:{" "}
+                        <span className="text-[#0A84FF] font-medium">{ov?.open_prs ?? 0}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-5 space-y-2">
+                      <span className="text-xs font-medium text-zinc-400">
+                        Kod &amp; Kurulu Yetenekler
+                      </span>
+                      <div className="text-2xl font-semibold tracking-tight text-white tabular-nums">
+                        {activeSkillsCount} / {totalSkillsCount} Skill
+                      </div>
+                      <div className="text-xs text-zinc-400 tabular-nums">
+                        {ov?.synced_repos ?? data?.repos?.length ?? 0} repo &bull;{" "}
+                        {ov?.total_lessons ?? data?.lessons?.length ?? 0} kural
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Hızlı Komut Çubuğu */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-8 w-8 rounded-xl bg-[#0A84FF]/15 text-[#0A84FF] flex items-center justify-center">
+                          <Terminal className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-semibold text-white">Hızlı Komut Merkezi</h2>
+                          <p className="text-xs text-zinc-400">
+                            Hedef repo seçerek anında derin denetim veya otonom geliştirme işi tetikleyin.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={submittingJob}
+                        onClick={() => triggerJob({ job_type: "sync_github" })}
+                        className="rounded-xl border border-white/[0.08] bg-[#0A0A0C] hover:bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-200 transition disabled:opacity-50 cursor-pointer"
                       >
-                        <option value="ALL">Tüm Departmanlar</option>
-                        {departments.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
+                        GitHub Repolarını Eşitle
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col md:flex-row gap-3">
+                      <select
+                        value={quickRepo}
+                        onChange={(e) => setQuickRepo(e.target.value)}
+                        className="flex-1 rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white focus:border-[#0A84FF] focus:outline-none"
+                      >
+                        {(data?.repos || []).length === 0 ? (
+                          <option value="">Repo bulunamadı</option>
+                        ) : (
+                          (data?.repos || []).map((r) => (
+                            <option key={String(r.id)} value={r.repo_full_name}>
+                              {r.repo_full_name} ({r.primary_language || "Kod"})
+                            </option>
+                          ))
+                        )}
                       </select>
 
-                      <select
-                        value={projectFilter}
-                        onChange={(e) => setProjectFilter(e.target.value)}
-                        className="border border-slate-700 bg-[#0B132B] px-3 py-2 text-xs font-mono text-white focus:border-[#14B8A6] focus:outline-none"
+                      <button
+                        type="button"
+                        disabled={submittingJob || !quickRepo}
+                        onClick={() =>
+                          triggerJob({ job_type: "audit_repo", repo_full_name: quickRepo })
+                        }
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-4 py-2.5 text-xs font-medium text-white transition disabled:opacity-40 cursor-pointer shrink-0"
                       >
-                        <option value="ALL">Tüm Projeler</option>
-                        {projects.map((p) => (
-                          <option key={p} value={p}>
-                            {p}
-                          </option>
-                        ))}
-                      </select>
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Derin Denetim Başlat</span>
+                      </button>
 
-                      <span className="ml-auto text-xs font-mono text-slate-400">
-                        Gösterilen: {filteredTasks.length} görev
+                      <button
+                        type="button"
+                        onClick={() => setShowDevForm((v) => !v)}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2.5 text-xs font-medium text-white transition cursor-pointer shrink-0"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#0A84FF]" />
+                        <span>Otonom Geliştirme İşi Ekle</span>
+                      </button>
+                    </div>
+
+                    {showDevForm && (
+                      <form
+                        onSubmit={handleDevelopSubmit}
+                        className="pt-4 border-t border-white/[0.08] space-y-3"
+                      >
+                        <input
+                          required
+                          value={devTitle}
+                          onChange={(e) => setDevTitle(e.target.value)}
+                          placeholder="İş başlığı (Örn: PayTR webhook idempotency testi ekle)"
+                          className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                        />
+                        <textarea
+                          required
+                          rows={3}
+                          value={devInstructions}
+                          onChange={(e) => setDevInstructions(e.target.value)}
+                          placeholder="Ajan için net teknik talimatlar ve kabul kriterleri..."
+                          className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowDevForm(false)}
+                            className="rounded-xl border border-white/[0.08] px-4 py-2 text-xs text-zinc-400 hover:text-white"
+                          >
+                            Vazgeç
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={submittingJob}
+                            className="inline-flex items-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-4 py-2 text-xs font-medium text-white disabled:opacity-40 cursor-pointer"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>Kuyruğa Gönder</span>
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+
+                  {/* Son Öğrenme Kuralları Özeti */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 backdrop-blur-xl p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-[#0A84FF]" />
+                        <h2 className="text-sm font-semibold text-white">
+                          Son Öğrenme Kuralları (Holding Hafızası)
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => selectView("skills")}
+                        className="text-xs font-medium text-[#0A84FF] hover:underline cursor-pointer"
+                      >
+                        Tümünü Gör
+                      </button>
+                    </div>
+
+                    {(data?.lessons || []).length === 0 ? (
+                      <p className="text-xs text-zinc-500 py-4">Henüz kayıtlı öğrenme kuralı yok.</p>
+                    ) : (
+                      <div className="divide-y divide-white/[0.06]">
+                        {(data?.lessons || []).slice(0, 5).map((lesson) => (
+                          <div key={String(lesson.id)} className="py-3 first:pt-0 last:pb-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 font-medium">
+                                {lesson.dept}
+                              </span>
+                              {lesson.lesson_type && (
+                                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5">
+                                  {lesson.lesson_type}
+                                </span>
+                              )}
+                              {lesson.project_name && (
+                                <span className="text-zinc-500">{lesson.project_name}</span>
+                              )}
+                              <span className="ml-auto text-zinc-500 tabular-nums">
+                                {formatDateTr(lesson.created_at)}
+                              </span>
+                            </div>
+                            <p className="text-sm text-zinc-200 leading-relaxed">
+                              {lesson.lesson_text}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ============================================================
+                  2. GÖREVLER (KANBAN)
+                 ============================================================ */}
+              {activeView === "kanban" && (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <select
+                      value={deptFilter}
+                      onChange={(e) => setDeptFilter(e.target.value)}
+                      className="rounded-xl border border-white/[0.08] bg-[#141417] px-3.5 py-2 text-xs text-white focus:border-[#0A84FF] focus:outline-none"
+                    >
+                      <option value="ALL">Tüm Departmanlar</option>
+                      {departments.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={projectFilter}
+                      onChange={(e) => setProjectFilter(e.target.value)}
+                      className="rounded-xl border border-white/[0.08] bg-[#141417] px-3.5 py-2 text-xs text-white focus:border-[#0A84FF] focus:outline-none"
+                    >
+                      <option value="ALL">Tüm Projeler</option>
+                      {projects.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+
+                    <span className="ml-auto text-xs text-zinc-500 tabular-nums">
+                      {filteredTasks.length} görev
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    {(
+                      [
+                        { key: "todo", title: "Yapılacak", dot: "bg-zinc-400" },
+                        { key: "in_progress", title: "Devam Ediyor", dot: "bg-[#0A84FF]" },
+                        { key: "done", title: "Tamamlandı", dot: "bg-[#30D158]" },
+                      ] as { key: HqTaskStatus; title: string; dot: string }[]
+                    ).map((col) => {
+                      const colTasks = filteredTasks.filter((t) => t.status === col.key);
+                      return (
+                        <div
+                          key={col.key}
+                          className="rounded-2xl border border-white/[0.08] bg-zinc-900/60 p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between px-1 pb-2 border-b border-white/[0.06]">
+                            <span className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-200">
+                              <span className={`h-2 w-2 rounded-full ${col.dot}`} />
+                              {col.title}
+                            </span>
+                            <span className="text-xs text-zinc-500 tabular-nums">
+                              {colTasks.length}
+                            </span>
+                          </div>
+
+                          {colTasks.length === 0 ? (
+                            <p className="py-10 text-center text-xs text-zinc-500">
+                              Bu sütunda görev yok.
+                            </p>
+                          ) : (
+                            <div className="space-y-3">
+                              {colTasks.map((task) => {
+                                const busy = Boolean(busyTaskIds[String(task.id)]);
+                                return (
+                                  <div
+                                    key={String(task.id)}
+                                    className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4 space-y-2.5"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span
+                                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium uppercase ${getPriorityStyle(
+                                          task.priority,
+                                        )}`}
+                                      >
+                                        {task.priority}
+                                      </span>
+                                      <span className="text-[11px] text-zinc-500 truncate">
+                                        {task.source_dept} &bull; {task.project_name}
+                                      </span>
+                                    </div>
+                                    <h3 className="text-sm font-medium text-white leading-snug">
+                                      {task.title}
+                                    </h3>
+                                    {task.description && (
+                                      <p className="text-xs text-zinc-400 line-clamp-3 leading-relaxed">
+                                        {task.description}
+                                      </p>
+                                    )}
+                                    <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                                      <span className="text-[11px] text-zinc-500 tabular-nums">
+                                        {formatDateTr(task.created_at)}
+                                      </span>
+                                      <div className="flex items-center gap-1.5">
+                                        {col.key !== "todo" && (
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() =>
+                                              handleTaskStatus(
+                                                task,
+                                                col.key === "done" ? "in_progress" : "todo",
+                                              )
+                                            }
+                                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-300 disabled:opacity-40 cursor-pointer"
+                                          >
+                                            <ArrowLeft className="w-3 h-3" />
+                                            Geri
+                                          </button>
+                                        )}
+                                        {col.key === "todo" && (
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => handleTaskStatus(task, "in_progress")}
+                                            className="inline-flex items-center gap-1 rounded-lg bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 px-2.5 py-1 text-[11px] font-medium text-[#0A84FF] disabled:opacity-40 cursor-pointer"
+                                          >
+                                            İlerlet
+                                            <ArrowRight className="w-3 h-3" />
+                                          </button>
+                                        )}
+                                        {col.key === "in_progress" && (
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => handleTaskStatus(task, "done")}
+                                            className="inline-flex items-center gap-1 rounded-lg bg-[#30D158]/15 hover:bg-[#30D158]/25 px-2.5 py-1 text-[11px] font-medium text-[#30D158] disabled:opacity-40 cursor-pointer"
+                                          >
+                                            <Check className="w-3 h-3" />
+                                            Tamamla
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ============================================================
+                  3. MAİL & SATIŞ AKIŞI
+                 ============================================================ */}
+              {activeView === "mail" && (
+                <div className="space-y-5">
+                  <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#141417] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setMailSubTab("emails")}
+                      className={`px-4 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        mailSubTab === "emails"
+                          ? "bg-[#0A84FF] text-white"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      E-Postalar ({data?.emails?.length || 0})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMailSubTab("leads")}
+                      className={`px-4 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        mailSubTab === "leads"
+                          ? "bg-[#0A84FF] text-white"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      CRM Lead&apos;ler ({data?.leads?.length || 0})
+                    </button>
+                  </div>
+
+                  {mailSubTab === "emails" ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                      {/* Sol: Mail Listesi */}
+                      <div className="lg:col-span-5 rounded-2xl border border-white/[0.08] bg-zinc-900/75 overflow-hidden">
+                        {(data?.emails || []).length === 0 ? (
+                          <div className="py-16 text-center text-xs text-zinc-500">
+                            Henüz kayıtlı e-posta bulunmuyor.
+                          </div>
+                        ) : (
+                          <div className="divide-y divide-white/[0.06] max-h-[680px] overflow-y-auto">
+                            {(data?.emails || []).map((em) => {
+                              const active = selectedEmail?.id === em.id;
+                              const isOut = String(em.direction).toLowerCase() === "outbound";
+                              return (
+                                <button
+                                  key={String(em.id)}
+                                  type="button"
+                                  onClick={() => setSelectedEmail(em)}
+                                  className={`w-full text-left p-4 transition cursor-pointer ${
+                                    active
+                                      ? "bg-[#0A84FF]/15"
+                                      : "hover:bg-white/[0.03]"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span
+                                      className={`rounded-full px-2 py-0.5 font-medium ${
+                                        isOut
+                                          ? "bg-[#0A84FF]/15 text-[#0A84FF]"
+                                          : "bg-[#30D158]/15 text-[#30D158]"
+                                      }`}
+                                    >
+                                      {isOut ? "Giden" : "Gelen"}
+                                    </span>
+                                    <span className="text-zinc-500 tabular-nums">
+                                      {formatDateTr(em.created_at)}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 text-sm font-medium text-white truncate">
+                                    {em.subject || "(Konusuz)"}
+                                  </div>
+                                  <div className="mt-0.5 text-xs text-zinc-400 truncate">
+                                    {em.company_name || em.contact_email} &bull; {em.project_name}
+                                  </div>
+                                  <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-500">
+                                    <span className="truncate">{em.from_email}</span>
+                                    <span className="shrink-0 capitalize text-zinc-400">
+                                      {em.status}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Sağ: Temiz Okuma Paneli */}
+                      <div className="lg:col-span-7 rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-6">
+                        {!selectedEmail ? (
+                          <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-zinc-500 gap-2">
+                            <Inbox className="w-8 h-8 text-zinc-600" />
+                            <p className="text-sm">
+                              Tam metin içeriğini görmek için soldan bir e-posta seçin.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-5">
+                            <div className="pb-4 border-b border-white/[0.08] space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 text-xs font-medium">
+                                  {selectedEmail.project_name || "Genel"}
+                                </span>
+                                <span className="text-xs text-zinc-400 tabular-nums">
+                                  {formatDateTr(selectedEmail.created_at)}
+                                </span>
+                              </div>
+                              <h2 className="text-lg font-semibold text-white">
+                                {selectedEmail.subject || "(Konusuz)"}
+                              </h2>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-zinc-400 pt-1">
+                                <div>
+                                  <span className="text-zinc-500">Gönderen:</span>{" "}
+                                  <span className="text-zinc-200">{selectedEmail.from_email}</span>
+                                </div>
+                                <div>
+                                  <span className="text-zinc-500">Alıcı:</span>{" "}
+                                  <span className="text-zinc-200">
+                                    {selectedEmail.company_name
+                                      ? `${selectedEmail.company_name} (${selectedEmail.contact_email})`
+                                      : selectedEmail.contact_email}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="rounded-xl border border-white/[0.06] bg-[#0A0A0C] p-5 text-sm text-zinc-200 whitespace-pre-wrap leading-relaxed max-h-[480px] overflow-y-auto">
+                              {selectedEmail.body || "E-posta metin içeriği boş."}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 overflow-hidden">
+                      {(data?.leads || []).length === 0 ? (
+                        <div className="py-16 text-center text-xs text-zinc-500">
+                          Henüz CRM lead kaydı bulunmuyor.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-white/[0.08] bg-[#141417] text-zinc-400">
+                              <tr>
+                                <th className="py-3.5 px-5 font-medium">Şirket / Kişi</th>
+                                <th className="py-3.5 px-5 font-medium">E-Posta</th>
+                                <th className="py-3.5 px-5 font-medium">Proje</th>
+                                <th className="py-3.5 px-5 font-medium">Kaynak</th>
+                                <th className="py-3.5 px-5 font-medium">Durum</th>
+                                <th className="py-3.5 px-5 font-medium">Tarih</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/[0.06]">
+                              {(data?.leads || []).map((lead, idx) => (
+                                <tr key={String(lead.id ?? idx)} className="hover:bg-white/[0.02]">
+                                  <td className="py-3.5 px-5 font-medium text-white">
+                                    {lead.company_name || lead.name || lead.contact_name || "—"}
+                                  </td>
+                                  <td className="py-3.5 px-5 text-zinc-300">
+                                    {lead.email || lead.contact_email || "—"}
+                                  </td>
+                                  <td className="py-3.5 px-5 text-zinc-400">
+                                    {lead.project_name || "—"}
+                                  </td>
+                                  <td className="py-3.5 px-5 text-zinc-400">
+                                    {lead.source || "—"}
+                                  </td>
+                                  <td className="py-3.5 px-5">
+                                    <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 text-[11px] font-medium">
+                                      {lead.status || lead.stage || "Yeni"}
+                                    </span>
+                                  </td>
+                                  <td className="py-3.5 px-5 text-zinc-500 tabular-nums">
+                                    {formatDateTr(lead.created_at)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ============================================================
+                  4. İŞ KUYRUĞU & OTONOM PR'LAR
+                 ============================================================ */}
+              {activeView === "jobs" && (
+                <div className="space-y-6">
+                  {/* Üst: Canlı dev_jobs Tablosu */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-white">
+                        Canlı İş Kuyruğu (dev_jobs)
+                      </h2>
+                      <span className="text-xs text-zinc-400 tabular-nums">
+                        {data?.jobs?.length || 0} kayıt
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                      {(
-                        [
-                          { key: "todo", title: "YAPILACAK", accent: "border-t-slate-500" },
-                          { key: "in_progress", title: "DEVAM EDİYOR", accent: "border-t-[#14B8A6]" },
-                          { key: "done", title: "TAMAMLANDI", accent: "border-t-emerald-500" },
-                        ] as { key: HqTaskStatus; title: string; accent: string }[]
-                      ).map((col) => {
-                        const colTasks = filteredTasks.filter((t) => t.status === col.key);
+                    {(data?.jobs || []).length === 0 ? (
+                      <div className="py-12 text-center text-xs text-zinc-500">
+                        İş kuyruğunda henüz kayıt yok.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-white/[0.08] bg-[#141417] text-zinc-400">
+                            <tr>
+                              <th className="py-3 px-5 font-medium">Tür</th>
+                              <th className="py-3 px-5 font-medium">Repo &amp; Başlık</th>
+                              <th className="py-3 px-5 font-medium">Durum</th>
+                              <th className="py-3 px-5 font-medium">Hata / Not</th>
+                              <th className="py-3 px-5 font-medium">Güncelleme</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.06]">
+                            {(data?.jobs || []).map((job) => {
+                              const st = getJobStatusStyle(job.status);
+                              return (
+                                <tr key={String(job.id)} className="hover:bg-white/[0.02]">
+                                  <td className="py-3.5 px-5 font-mono text-zinc-300 whitespace-nowrap">
+                                    {job.job_type}
+                                  </td>
+                                  <td className="py-3.5 px-5">
+                                    <div className="font-medium text-white">
+                                      {job.title || job.repo_full_name || "Sistem İşi"}
+                                    </div>
+                                    {job.repo_full_name && job.title && (
+                                      <div className="text-[11px] text-zinc-500">
+                                        {job.repo_full_name}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="py-3.5 px-5 whitespace-nowrap">
+                                    <span
+                                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${st.cls}`}
+                                    >
+                                      {st.label}
+                                    </span>
+                                  </td>
+                                  <td className="py-3.5 px-5 max-w-md">
+                                    {job.error_text ? (
+                                      <span className="text-[#FF453A] line-clamp-2">
+                                        {job.error_text}
+                                      </span>
+                                    ) : (
+                                      <span className="text-zinc-500">
+                                        {job.instructions?.slice(0, 90) || "—"}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-3.5 px-5 text-zinc-500 tabular-nums whitespace-nowrap">
+                                    {formatDateTr(job.updated_at || job.created_at)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Alt: Otonom GitHub PR Kartları */}
+                  <div className="space-y-3">
+                    <h2 className="text-sm font-semibold text-white px-1">
+                      Otonom GitHub Pull Request&apos;leri ({data?.prs?.length || 0})
+                    </h2>
+
+                    {(data?.prs || []).length === 0 ? (
+                      <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 py-12 text-center text-xs text-zinc-500">
+                        Henüz oluşturulmuş otonom PR bulunmuyor.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {(data?.prs || []).map((pr) => {
+                          const filesList = Array.isArray(pr.files_changed) ? pr.files_changed : [];
+                          const filesCount = Array.isArray(pr.files_changed)
+                            ? pr.files_changed.length
+                            : Number(pr.files_changed || 0);
+                          return (
+                            <div
+                              key={String(pr.id)}
+                              className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-5 space-y-3"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="space-y-1 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="font-medium text-[#0A84FF]">
+                                      {pr.repo_full_name} #{pr.pr_number}
+                                    </span>
+                                    <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-zinc-300">
+                                      {pr.branch_name}
+                                    </span>
+                                    <span className="rounded-full bg-[#30D158]/15 text-[#30D158] px-2 py-0.5 text-[11px] font-medium">
+                                      {pr.status}
+                                    </span>
+                                  </div>
+                                  <h3 className="text-sm font-semibold text-white">{pr.title}</h3>
+                                </div>
+                                {pr.pr_url && (
+                                  <a
+                                    href={pr.pr_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 px-3 py-1.5 text-xs font-medium text-[#0A84FF] shrink-0"
+                                  >
+                                    <span>GitHub</span>
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                              </div>
+
+                              {pr.summary && (
+                                <p className="text-xs text-zinc-400 leading-relaxed">{pr.summary}</p>
+                              )}
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-[11px] text-zinc-400">
+                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                  <FileCode2 className="w-3.5 h-3.5 text-zinc-500" />
+                                  {filesCount} değişen dosya
+                                </span>
+                                <span className="tabular-nums">{formatDateTr(pr.created_at)}</span>
+                              </div>
+
+                              {filesList.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {filesList.slice(0, 8).map((f) => (
+                                    <code
+                                      key={f}
+                                      className="rounded-lg bg-[#0A0A0C] border border-white/[0.06] px-2 py-0.5 text-[10px] text-zinc-300"
+                                    >
+                                      {f}
+                                    </code>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ============================================================
+                  5. AR-GE & FIRSAT ONAYLARI
+                 ============================================================ */}
+              {activeView === "proposals" && (
+                <div className="space-y-4">
+                  {(data?.proposals || []).length === 0 ? (
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 py-16 text-center text-xs text-zinc-500">
+                      Henüz kayıtlı Ar-Ge veya fırsat önerisi bulunmuyor.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {(data?.proposals || []).map((prop) => {
+                        const isPending = String(prop.status).toLowerCase() === "pending";
+                        const busy = Boolean(busyProposalIds[String(prop.id)]);
                         return (
                           <div
-                            key={col.key}
-                            className={`border border-slate-800 border-t-2 ${col.accent} bg-[#0B132B]/70 p-3.5 space-y-3`}
+                            key={String(prop.id)}
+                            className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-6 flex flex-col justify-between gap-5"
                           >
-                            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                              <span className="text-xs font-mono font-bold tracking-wider text-white">
-                                {col.title}
-                              </span>
-                              <span className="text-[11px] font-mono px-2 py-0.5 bg-slate-900 border border-slate-800 text-slate-300">
-                                {colTasks.length}
-                              </span>
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 text-xs">
+                                  <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 font-medium">
+                                    {prop.category}
+                                  </span>
+                                  <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5">
+                                    {prop.target_project}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                                    prop.status === "approved"
+                                      ? "bg-[#30D158]/15 text-[#30D158]"
+                                      : prop.status === "rejected"
+                                        ? "bg-[#FF453A]/15 text-[#FF453A]"
+                                        : prop.status === "deferred"
+                                          ? "bg-[#FF9F0A]/15 text-[#FF9F0A]"
+                                          : "bg-white/[0.08] text-zinc-200"
+                                  }`}
+                                >
+                                  {prop.status}
+                                </span>
+                              </div>
+
+                              <h3 className="text-base font-semibold text-white">{prop.title}</h3>
+
+                              <div className="space-y-2.5 text-xs text-zinc-300 leading-relaxed">
+                                <p>
+                                  <span className="text-zinc-500 font-medium">Fırsat: </span>
+                                  {prop.opportunity_summary}
+                                </p>
+                                <p>
+                                  <span className="text-zinc-500 font-medium">Plan: </span>
+                                  {prop.execution_plan}
+                                </p>
+                                <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.06] px-3.5 py-2.5 text-zinc-200">
+                                  <span className="text-[#30D158] font-medium">Beklenen Etki: </span>
+                                  {prop.estimated_impact}
+                                </div>
+                              </div>
                             </div>
 
-                            {colTasks.length === 0 ? (
-                              <div className="py-10 text-center text-xs font-mono text-slate-500">
-                                Bu sütunda görev yok.
-                              </div>
-                            ) : (
-                              <div className="space-y-3">
-                                {colTasks.map((task) => {
-                                  const isBusy = Boolean(busyTaskIds[String(task.id)]);
-                                  return (
-                                    <div
-                                      key={String(task.id)}
-                                      className="border border-slate-800 bg-slate-950/90 p-3.5 space-y-2.5 hover:border-slate-700 transition"
-                                    >
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <span
-                                          className={`border px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${getPriorityBadgeClass(
-                                            task.priority,
-                                          )}`}
-                                        >
-                                          {task.priority}
-                                        </span>
-                                        <span className="text-[10px] font-mono text-slate-400">
-                                          {task.source_dept} &bull; {task.project_name}
-                                        </span>
-                                      </div>
+                            <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+                              <span className="text-[11px] text-zinc-500 tabular-nums">
+                                {formatDateTr(prop.created_at)}
+                              </span>
 
-                                      <h3 className="text-sm font-bold text-white leading-snug">
-                                        {task.title}
-                                      </h3>
-                                      {task.description && (
-                                        <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                                          {task.description}
-                                        </p>
-                                      )}
-
-                                      <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-                                        <span className="text-[10px] font-mono text-slate-500">
-                                          {formatDateTr(task.created_at)}
-                                        </span>
-
-                                        <div className="flex items-center gap-1.5">
-                                          {col.key !== "todo" && (
-                                            <button
-                                              type="button"
-                                              disabled={isBusy}
-                                              onClick={() =>
-                                                handleTaskStatusChange(
-                                                  task,
-                                                  col.key === "done" ? "in_progress" : "todo",
-                                                )
-                                              }
-                                              className="inline-flex items-center gap-1 border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2 py-1 text-[10px] font-mono text-slate-300 disabled:opacity-40 cursor-pointer"
-                                            >
-                                              <ArrowLeft className="w-3 h-3" />
-                                              <span>Geri Al</span>
-                                            </button>
-                                          )}
-
-                                          {col.key === "todo" && (
-                                            <button
-                                              type="button"
-                                              disabled={isBusy}
-                                              onClick={() =>
-                                                handleTaskStatusChange(task, "in_progress")
-                                              }
-                                              className="inline-flex items-center gap-1 border border-[#14B8A6]/40 bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 px-2.5 py-1 text-[10px] font-mono font-bold text-[#14B8A6] disabled:opacity-40 cursor-pointer"
-                                            >
-                                              <span>İlerlet</span>
-                                              <ArrowRight className="w-3 h-3" />
-                                            </button>
-                                          )}
-
-                                          {col.key === "in_progress" && (
-                                            <button
-                                              type="button"
-                                              disabled={isBusy}
-                                              onClick={() => handleTaskStatusChange(task, "done")}
-                                              className="inline-flex items-center gap-1 border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1 text-[10px] font-mono font-bold text-emerald-300 disabled:opacity-40 cursor-pointer"
-                                            >
-                                              <Check className="w-3 h-3" />
-                                              <span>Tamamla</span>
-                                            </button>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
+                              {isPending && (
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleProposalDecision(prop, "approved")}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#30D158]/15 hover:bg-[#30D158]/25 px-3.5 py-1.5 text-xs font-medium text-[#30D158] disabled:opacity-40 cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    Onayla
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleProposalDecision(prop, "deferred")}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF9F0A]/15 hover:bg-[#FF9F0A]/25 px-3.5 py-1.5 text-xs font-medium text-[#FF9F0A] disabled:opacity-40 cursor-pointer"
+                                  >
+                                    <Clock className="w-3.5 h-3.5" />
+                                    Ertele
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleProposalDecision(prop, "rejected")}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 px-3.5 py-1.5 text-xs font-medium text-[#FF453A] disabled:opacity-40 cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                    Reddet
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+              )}
 
-                {/* 2. AR-GE & FIRSAT ONAYLARI */}
-                {activeTab === "proposals" && (
-                  <div className="space-y-4">
-                    {(data?.proposals || []).length === 0 ? (
-                      <div className="py-16 text-center text-xs font-mono text-slate-500">
-                        Henüz kayıtlı Ar-Ge veya fırsat önerisi bulunmuyor.
+              {/* ============================================================
+                  6. REPO HAFIZASI (47 REPO)
+                 ============================================================ */}
+              {activeView === "repos" && (
+                <div className="space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="relative flex-1 max-w-md">
+                      <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={repoSearch}
+                        onChange={(e) => setRepoSearch(e.target.value)}
+                        placeholder="Repo adı, dil veya mimari özet ara..."
+                        className="w-full rounded-xl border border-white/[0.08] bg-[#141417] pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#141417] p-1 self-start">
+                      {[
+                        { id: "all", label: "Tümü" },
+                        { id: "hidden", label: "Gizli Ürünler" },
+                        { id: "linked", label: "Bağlı Ürünler" },
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setRepoFilter(f.id as any)}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                            repoFilter === f.id
+                              ? "bg-[#0A84FF] text-white"
+                              : "text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {filteredRepos.length === 0 ? (
+                    <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 py-16 text-center text-xs text-zinc-500">
+                      Seçili filtreyle eşleşen repo bulunamadı.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                      {filteredRepos.map((repo) => {
+                        const isAuditing = Boolean(auditingRepos[repo.repo_full_name]);
+                        return (
+                          <div
+                            key={String(repo.id)}
+                            className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-5 flex flex-col justify-between gap-4"
+                          >
+                            <div className="space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <h3 className="text-sm font-semibold text-white truncate">
+                                    {repo.repo_name}
+                                  </h3>
+                                  <p className="text-[11px] text-zinc-500 truncate">
+                                    {repo.repo_full_name}
+                                  </p>
+                                </div>
+                                <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] text-zinc-300 shrink-0">
+                                  {repo.primary_language || "Kod"}
+                                </span>
+                              </div>
+                              <p className="text-xs text-zinc-400 leading-relaxed line-clamp-4">
+                                {repo.architecture_summary || "Mimari özet henüz oluşturulmadı."}
+                              </p>
+                            </div>
+
+                            <div className="pt-3 border-t border-white/[0.06] space-y-3">
+                              <div className="flex items-center justify-between text-[11px] text-zinc-500 tabular-nums">
+                                <span>{repo.file_count} dosya</span>
+                                <span>Denetim: {formatDateTr(repo.last_audited_at)}</span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isAuditing}
+                                onClick={() => handleRepoAudit(repo.repo_full_name)}
+                                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#0A84FF]/30 bg-[#0A84FF]/10 hover:bg-[#0A84FF]/20 py-2 text-xs font-medium text-[#0A84FF] transition disabled:opacity-40 cursor-pointer"
+                              >
+                                {isAuditing ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5" />
+                                )}
+                                <span>Denetle (audit_repo)</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ============================================================
+                  7. YETENEKLER, AJANLAR & ÖĞRENME + SLA
+                 ============================================================ */}
+              {activeView === "skills" && (
+                <div className="space-y-6">
+                  {/* Agent Skills Doğrulama Panosu */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-6 space-y-5">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-semibold text-white">
+                          Ajan Yetenekleri Doğrulama Panosu (agent_skills)
+                        </h2>
+                        <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
+                          {activeSkillsCount} aktif / {totalSkillsCount} toplam yetenek
+                        </p>
                       </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#0A0A0C] p-1">
+                          {["ALL", "1", "2", "3", "4"].map((sp) => (
+                            <button
+                              key={sp}
+                              type="button"
+                              onClick={() => setSprintFilter(sp)}
+                              className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                                sprintFilter === sp
+                                  ? "bg-[#0A84FF] text-white"
+                                  : "text-zinc-400 hover:text-white"
+                              }`}
+                            >
+                              {sp === "ALL" ? "Tüm Sprintler" : `Sprint ${sp}`}
+                            </button>
+                          ))}
+                        </div>
+
+                        <select
+                          value={skillDeptFilter}
+                          onChange={(e) => setSkillDeptFilter(e.target.value)}
+                          className="rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3 py-1.5 text-xs text-white focus:border-[#0A84FF] focus:outline-none"
+                        >
+                          <option value="ALL">Tüm Departmanlar</option>
+                          {skillDepts.map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {filteredSkills.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-zinc-500">
+                        Seçili filtreye uygun ajan yeteneği bulunamadı.
+                      </p>
                     ) : (
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {(data?.proposals || []).map((prop) => {
-                          const isPending = String(prop.status).toLowerCase() === "pending";
-                          const isBusy = Boolean(busyProposalIds[String(prop.id)]);
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                        {filteredSkills.map((sk) => {
+                          const active = isSkillActive(sk.install_status);
                           return (
                             <div
-                              key={String(prop.id)}
-                              className="border border-slate-800 bg-[#0B132B]/70 p-5 flex flex-col justify-between gap-4"
+                              key={String(sk.id)}
+                              className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4 flex flex-col justify-between gap-3"
                             >
-                              <div className="space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
-                                    <span className="border border-[#14B8A6]/40 bg-[#14B8A6]/10 px-2 py-0.5 text-[10px] font-mono text-[#14B8A6]">
-                                      {prop.category}
-                                    </span>
-                                    <span className="border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-mono text-slate-300">
-                                      {prop.target_project}
-                                    </span>
-                                  </div>
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-medium text-zinc-400">
+                                    {sk.dept} &bull; Sprint {sk.sprint}
+                                  </span>
                                   <span
-                                    className={`border px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${
-                                      prop.status === "approved"
-                                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                                        : prop.status === "rejected"
-                                          ? "border-red-500/40 bg-red-500/15 text-red-300"
-                                          : prop.status === "deferred"
-                                            ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                                            : "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                                      active
+                                        ? "bg-[#30D158]/15 text-[#30D158]"
+                                        : "bg-white/[0.06] text-zinc-400"
                                     }`}
                                   >
-                                    {prop.status}
+                                    {active ? "AKTİF" : "PLANLANDI"}
                                   </span>
                                 </div>
-
-                                <h3 className="text-base font-bold text-white">{prop.title}</h3>
-
-                                <div className="space-y-2 text-xs text-slate-300 leading-relaxed">
-                                  <p>
-                                    <strong className="text-slate-200 font-mono">Fırsat Özeti: </strong>
-                                    {prop.opportunity_summary}
-                                  </p>
-                                  <p>
-                                    <strong className="text-slate-200 font-mono">Uygulama Planı: </strong>
-                                    {prop.execution_plan}
-                                  </p>
-                                  <p className="border-l-2 border-[#14B8A6] pl-3 text-teal-200">
-                                    <strong className="font-mono">Beklenen Ticari Etki: </strong>
-                                    {prop.estimated_impact}
-                                  </p>
-                                </div>
+                                <h3 className="text-sm font-semibold text-white">{sk.name}</h3>
+                                <p className="text-xs text-zinc-400 leading-relaxed">
+                                  {sk.description}
+                                </p>
                               </div>
-
-                              <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                                <span className="text-[10px] font-mono text-slate-500">
-                                  {formatDateTr(prop.created_at)}
-                                </span>
-
-                                {isPending && (
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleProposalDecision(prop, "approved")}
-                                      className="inline-flex items-center gap-1 border border-emerald-500/50 bg-emerald-500/20 hover:bg-emerald-500/30 px-3 py-1.5 text-xs font-mono font-bold text-emerald-300 disabled:opacity-40 cursor-pointer"
-                                    >
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Onayla</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleProposalDecision(prop, "deferred")}
-                                      className="inline-flex items-center gap-1 border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 px-3 py-1.5 text-xs font-mono font-bold text-amber-300 disabled:opacity-40 cursor-pointer"
-                                    >
-                                      <Clock className="w-3.5 h-3.5" />
-                                      <span>Ertele</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleProposalDecision(prop, "rejected")}
-                                      className="inline-flex items-center gap-1 border border-red-500/50 bg-red-500/15 hover:bg-red-500/25 px-3 py-1.5 text-xs font-mono font-bold text-red-300 disabled:opacity-40 cursor-pointer"
-                                    >
-                                      <X className="w-3.5 h-3.5" />
-                                      <span>Reddet</span>
-                                    </button>
-                                  </div>
+                              <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-500">
+                                <span className="truncate font-mono">{sk.source_repo || sk.skill_key}</span>
+                                {sk.verified_at && (
+                                  <span className="shrink-0 tabular-nums">
+                                    {formatDateTr(sk.verified_at)}
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -827,225 +1765,117 @@ export function HqCockpitClient() {
                       </div>
                     )}
                   </div>
-                )}
 
-                {/* 3. OTONOM GITHUB PR'LARI */}
-                {activeTab === "prs" && (
-                  <div className="space-y-3">
-                    {(data?.prs || []).length === 0 ? (
-                      <div className="py-16 text-center text-xs font-mono text-slate-500">
-                        Henüz kayıtlı otonom Pull Request bulunmuyor.
-                      </div>
-                    ) : (
-                      (data?.prs || []).map((pr) => {
-                        const filesList = Array.isArray(pr.files_changed) ? pr.files_changed : [];
-                        const filesCount = Array.isArray(pr.files_changed)
-                          ? pr.files_changed.length
-                          : Number(pr.files_changed || 0);
-                        return (
-                          <div
-                            key={String(pr.id)}
-                            className="border border-slate-800 bg-[#0B132B]/70 p-5 space-y-3"
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div className="space-y-1">
-                                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                                  <span className="text-[#14B8A6] font-bold">
-                                    {pr.repo_full_name}
-                                  </span>
-                                  <span className="text-slate-400">#{pr.pr_number}</span>
-                                  <span className="border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-300">
-                                    {pr.branch_name}
-                                  </span>
-                                  <span className="border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-purple-300">
-                                    {pr.status}
-                                  </span>
-                                </div>
-                                <h3 className="text-base font-bold text-white">{pr.title}</h3>
-                              </div>
-
-                              {pr.pr_url && (
-                                <a
-                                  href={pr.pr_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 border border-[#14B8A6]/40 bg-[#14B8A6]/10 hover:bg-[#14B8A6]/20 px-3 py-1.5 text-xs font-mono font-bold text-[#14B8A6] transition shrink-0"
-                                >
-                                  <span>GitHub PR&apos;ını Aç</span>
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
-                              )}
-                            </div>
-
-                            {pr.summary && (
-                              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                                {pr.summary}
-                              </p>
-                            )}
-
-                            <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono text-slate-400 pt-2 border-t border-slate-800/80">
-                              <span className="inline-flex items-center gap-1 text-slate-200">
-                                <FileCode2 className="w-3.5 h-3.5 text-[#14B8A6]" />
-                                {filesCount} değişen dosya
-                              </span>
-                              {pr.validation_notes && (
-                                <span className="text-emerald-300">
-                                  Doğrulama: {pr.validation_notes}
-                                </span>
-                              )}
-                              <span className="ml-auto">{formatDateTr(pr.created_at)}</span>
-                            </div>
-
-                            {filesList.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {filesList.slice(0, 12).map((f) => (
-                                  <code
-                                    key={f}
-                                    className="bg-slate-950 border border-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-300"
-                                  >
-                                    {f}
-                                  </code>
-                                ))}
-                                {filesList.length > 12 && (
-                                  <span className="text-[10px] font-mono text-slate-500">
-                                    +{filesList.length - 12} dosya daha
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-
-                {/* 4. REPO HAFIZASI (CODEBASE INDEX) */}
-                {activeTab === "repos" && (
-                  <div className="space-y-4">
-                    <div className="relative max-w-md">
-                      <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={repoSearch}
-                        onChange={(e) => setRepoSearch(e.target.value)}
-                        placeholder="Repo adı, dil veya mimari özet ara..."
-                        className="w-full border border-slate-700 bg-[#0B132B] pl-9 pr-4 py-2 text-xs font-mono text-white placeholder-slate-500 focus:border-[#14B8A6] focus:outline-none"
-                      />
+                  {/* Holding Öğrenme Belleği */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-[#0A84FF]" />
+                        Öğrenme Belleği (holding_lessons)
+                      </h2>
+                      <span className="text-xs text-zinc-500 tabular-nums">
+                        {data?.lessons?.length || 0} kural
+                      </span>
                     </div>
 
-                    {filteredRepos.length === 0 ? (
-                      <div className="py-16 text-center text-xs font-mono text-slate-500">
-                        Aramayla eşleşen repo bulunamadı.
-                      </div>
+                    {(data?.lessons || []).length === 0 ? (
+                      <p className="text-xs text-zinc-500 py-4">Henüz öğrenme kaydı yok.</p>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                        {filteredRepos.map((repo) => (
-                          <div
-                            key={String(repo.id)}
-                            className="border border-slate-800 bg-[#0B132B]/70 p-4 flex flex-col justify-between gap-3"
-                          >
-                            <div className="space-y-2">
-                              <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <h3 className="text-sm font-bold text-white">
-                                    {repo.repo_name}
-                                  </h3>
-                                  <p className="text-[11px] font-mono text-slate-500">
-                                    {repo.repo_full_name}
-                                  </p>
-                                </div>
-                                <span className="border border-[#14B8A6]/40 bg-[#14B8A6]/10 px-2 py-0.5 text-[10px] font-mono text-[#14B8A6] shrink-0">
-                                  {repo.primary_language || "N/A"}
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-300 leading-relaxed">
-                                {repo.architecture_summary || "Mimari özet henüz oluşturulmadı."}
-                              </p>
+                      <div className="divide-y divide-white/[0.06]">
+                        {(data?.lessons || []).map((l) => (
+                          <div key={String(l.id)} className="py-3 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 font-medium">
+                                {l.dept}
+                              </span>
+                              <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5">
+                                {l.lesson_type}
+                              </span>
+                              {l.project_name && (
+                                <span className="text-zinc-500">{l.project_name}</span>
+                              )}
+                              <span className="ml-auto text-zinc-500 tabular-nums">
+                                {formatDateTr(l.created_at)}
+                              </span>
                             </div>
-
-                            <div className="pt-2.5 border-t border-slate-800 text-[10px] font-mono text-slate-400 space-y-1">
-                              <div className="flex justify-between">
-                                <span>Dosya Sayısı:</span>
-                                <span className="text-white font-bold">{repo.file_count}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span>Son Tarama:</span>
-                                <span>{formatDateTr(repo.last_scanned_at)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span>Son Denetim:</span>
-                                <span>{formatDateTr(repo.last_audited_at)}</span>
-                              </div>
-                            </div>
+                            <p className="text-sm text-zinc-200">{l.lesson_text}</p>
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
-                )}
 
-                {/* 5. TEKNİK DESTEK & SLA */}
-                {activeTab === "tickets" && (
-                  <div className="overflow-x-auto">
+                  {/* Destek & SLA Tablosu */}
+                  <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                        <LifeBuoy className="w-4 h-4 text-[#0A84FF]" />
+                        Teknik Destek &amp; SLA (support_tickets)
+                      </h2>
+                      <span className="text-xs text-zinc-500 tabular-nums">
+                        {data?.tickets?.length || 0} bilet
+                      </span>
+                    </div>
+
                     {(data?.tickets || []).length === 0 ? (
-                      <div className="py-16 text-center text-xs font-mono text-slate-500">
-                        Açık veya kayıtlı teknik destek bileti bulunmuyor.
+                      <div className="py-12 text-center text-xs text-zinc-500">
+                        Açık veya kayıtlı destek bileti bulunmuyor.
                       </div>
                     ) : (
-                      <table className="w-full text-left text-xs">
-                        <thead className="border-b border-slate-800 bg-[#0B132B] font-mono text-[11px] uppercase text-slate-400">
-                          <tr>
-                            <th className="py-3 px-4">Kod</th>
-                            <th className="py-3 px-4">Öncelik</th>
-                            <th className="py-3 px-4">Müşteri</th>
-                            <th className="py-3 px-4">Proje</th>
-                            <th className="py-3 px-4">Konu</th>
-                            <th className="py-3 px-4">Durum</th>
-                            <th className="py-3 px-4">SLA Bitiş</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/80">
-                          {(data?.tickets || []).map((t) => (
-                            <tr key={String(t.id)} className="hover:bg-slate-900/50">
-                              <td className="py-3 px-4 font-mono font-bold text-[#14B8A6] whitespace-nowrap">
-                                {t.ticket_code}
-                              </td>
-                              <td className="py-3 px-4 whitespace-nowrap">
-                                <span
-                                  className={`border px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${getPriorityBadgeClass(
-                                    t.priority,
-                                  )}`}
-                                >
-                                  {t.priority}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-white font-medium whitespace-nowrap">
-                                {t.client_name}
-                              </td>
-                              <td className="py-3 px-4 font-mono text-slate-300 whitespace-nowrap">
-                                {t.project_name}
-                              </td>
-                              <td className="py-3 px-4 text-slate-200 max-w-md">{t.subject}</td>
-                              <td className="py-3 px-4 font-mono text-slate-300 whitespace-nowrap">
-                                {t.status}
-                              </td>
-                              <td className="py-3 px-4 font-mono text-amber-300 whitespace-nowrap">
-                                {formatDateTr(t.sla_due_at)}
-                              </td>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-white/[0.08] bg-[#141417] text-zinc-400">
+                            <tr>
+                              <th className="py-3 px-5 font-medium">Kod</th>
+                              <th className="py-3 px-5 font-medium">Öncelik</th>
+                              <th className="py-3 px-5 font-medium">Müşteri</th>
+                              <th className="py-3 px-5 font-medium">Proje</th>
+                              <th className="py-3 px-5 font-medium">Konu</th>
+                              <th className="py-3 px-5 font-medium">Durum</th>
+                              <th className="py-3 px-5 font-medium">SLA Bitiş</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.06]">
+                            {(data?.tickets || []).map((t) => (
+                              <tr key={String(t.id)} className="hover:bg-white/[0.02]">
+                                <td className="py-3.5 px-5 font-mono font-medium text-[#0A84FF] whitespace-nowrap">
+                                  {t.ticket_code}
+                                </td>
+                                <td className="py-3.5 px-5 whitespace-nowrap">
+                                  <span
+                                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium uppercase ${getPriorityStyle(
+                                      t.priority,
+                                    )}`}
+                                  >
+                                    {t.priority}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-5 text-white whitespace-nowrap">
+                                  {t.client_name}
+                                </td>
+                                <td className="py-3.5 px-5 text-zinc-400 whitespace-nowrap">
+                                  {t.project_name}
+                                </td>
+                                <td className="py-3.5 px-5 text-zinc-200 max-w-md">{t.subject}</td>
+                                <td className="py-3.5 px-5 text-zinc-300 whitespace-nowrap">
+                                  {t.status}
+                                </td>
+                                <td className="py-3.5 px-5 text-[#FF9F0A] tabular-nums whitespace-nowrap">
+                                  {formatDateTr(t.sla_due_at)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     )}
                   </div>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-      </main>
+                </div>
+              )}
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
-

@@ -11,9 +11,14 @@ export const metadata: Metadata = {
 
 export default function HqLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#0B132B] text-slate-100 antialiased selection:bg-[#14B8A6]/30 selection:text-teal-200">
+    <div
+      className="min-h-screen bg-[#0A0A0C] text-zinc-100 antialiased selection:bg-[#0A84FF]/30 selection:text-white"
+      style={{
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif',
+      }}
+    >
       {children}
     </div>
   );
 }
-
