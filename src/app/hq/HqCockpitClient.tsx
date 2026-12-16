@@ -31,7 +31,15 @@ import {
   Loader2,
   Cpu,
   HardDrive,
+  Workflow,
+  Wallet,
+  GitMerge,
 } from "lucide-react";
+import {
+  HqAutomationsView,
+  HqFinanceMediaView,
+  HqQuickCommandExtras,
+} from "./HqV25Panels";
 import type {
   HqDashboardResponse,
   HqTask,
@@ -41,6 +49,9 @@ import type {
   HqEmail,
   HqJobType,
   HqRepo,
+  HqPr,
+  HqSkill,
+  HqAutomationWorkflow,
 } from "@/types/hq";
 
 type ViewId =
@@ -50,6 +61,8 @@ type ViewId =
   | "jobs"
   | "proposals"
   | "repos"
+  | "automations"
+  | "finance"
   | "skills";
 
 function formatTry(val?: number | null): string {
@@ -149,6 +162,8 @@ export function HqCockpitClient() {
   const [projectFilter, setProjectFilter] = useState("ALL");
   const [busyTaskIds, setBusyTaskIds] = useState<Record<string, boolean>>({});
   const [busyProposalIds, setBusyProposalIds] = useState<Record<string, boolean>>({});
+  const [busyPrIds, setBusyPrIds] = useState<Record<string, boolean>>({});
+  const [busySkillIds, setBusySkillIds] = useState<Record<string, boolean>>({});
   const [auditingRepos, setAuditingRepos] = useState<Record<string, boolean>>({});
 
   // Mail & Satış Akışı
@@ -350,6 +365,137 @@ export function HqCockpitClient() {
     }
   };
 
+  const handlePrAction = async (pr: HqPr, action: "merge" | "close") => {
+    const key = String(pr.id);
+    if (!data || busyPrIds[key]) return;
+    const confirmText =
+      action === "merge"
+        ? `"${pr.repo_full_name} #${pr.pr_number}" PR'ını merge etmek istediğinize emin misiniz?`
+        : `"${pr.repo_full_name} #${pr.pr_number}" PR'ını kapatmak istediğinize emin misiniz?`;
+    if (!window.confirm(confirmText)) return;
+
+    const prevPrs = data.prs;
+    setBusyPrIds((p) => ({ ...p, [key]: true }));
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            prs: prev.prs.map((item) =>
+              String(item.id) === key
+                ? { ...item, status: action === "merge" ? "merged" : "closed" }
+                : item,
+            ),
+          }
+        : prev,
+    );
+
+    try {
+      const res = await fetch(`/api/hq/prs/${encodeURIComponent(key)}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (res.status === 401) {
+        router.replace("/hq/login");
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "PR aksiyonu başarısız.");
+      notify(
+        "ok",
+        `PR #${pr.pr_number} ${action === "merge" ? "başarıyla merge edildi." : "kapatıldı."}`,
+      );
+    } catch (err: any) {
+      setData((prev) => (prev ? { ...prev, prs: prevPrs } : prev));
+      notify("err", err?.message || "PR işlemi tamamlanamadı.");
+    } finally {
+      setBusyPrIds((p) => ({ ...p, [key]: false }));
+    }
+  };
+
+  const handleSkillDecide = async (skill: HqSkill, decision: "active" | "rejected") => {
+    const key = String(skill.id);
+    if (!data || busySkillIds[key]) return;
+
+    const prevSkills = data.skills;
+    setBusySkillIds((p) => ({ ...p, [key]: true }));
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            skills: prev.skills.map((s) =>
+              String(s.id) === key ? { ...s, install_status: decision } : s,
+            ),
+          }
+        : prev,
+    );
+
+    try {
+      const res = await fetch(`/api/hq/skills/${encodeURIComponent(key)}/decide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      if (res.status === 401) {
+        router.replace("/hq/login");
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Yetenek kararı iletilemedi.");
+      notify(
+        "ok",
+        `"${skill.name}" ${decision === "active" ? "sisteme kuruldu." : "reddedildi."}`,
+      );
+    } catch (err: any) {
+      setData((prev) => (prev ? { ...prev, skills: prevSkills } : prev));
+      notify("err", err?.message || "Yetenek kararı başarısız.");
+    } finally {
+      setBusySkillIds((p) => ({ ...p, [key]: false }));
+    }
+  };
+
+  const handleToggleWorkflow = async (
+    wf: HqAutomationWorkflow,
+    nextActive: boolean,
+  ) => {
+    if (!data) return;
+    const prevAutomations = data.automations;
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            automations: {
+              ...prev.automations,
+              workflows: prev.automations.workflows.map((w) =>
+                String(w.id) === String(wf.id) ? { ...w, active: nextActive } : w,
+              ),
+            },
+          }
+        : prev,
+    );
+
+    try {
+      const res = await fetch(
+        `/api/hq/automations/${encodeURIComponent(String(wf.id))}/toggle`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ active: nextActive }),
+        },
+      );
+      if (res.status === 401) {
+        router.replace("/hq/login");
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Durum değiştirilemedi.");
+      notify("ok", `"${wf.name}" ${nextActive ? "aktif edildi." : "pasife alındı."}`);
+    } catch (err: any) {
+      setData((prev) => (prev ? { ...prev, automations: prevAutomations } : prev));
+      notify("err", err?.message || "Otomasyon durumu güncellenemedi.");
+    }
+  };
+
   // Türetilmiş listeler
   const departments = useMemo(() => {
     const set = new Set<string>();
@@ -445,6 +591,18 @@ export function HqCockpitClient() {
       label: "Repo Hafızası",
       icon: <FolderGit2 className="w-[17px] h-[17px]" />,
       badge: data?.repos?.length,
+    },
+    {
+      id: "automations",
+      label: "Otomasyonlar (n8n)",
+      icon: <Workflow className="w-[17px] h-[17px]" />,
+      badge: data?.automations?.workflows?.length,
+    },
+    {
+      id: "finance",
+      label: "Finans & Medya",
+      icon: <Wallet className="w-[17px] h-[17px]" />,
+      badge: data?.financeMedia?.renders?.length,
     },
     {
       id: "skills",
@@ -694,7 +852,7 @@ export function HqCockpitClient() {
             <div className="rounded-2xl border border-[#FF9F0A]/25 bg-[#FF9F0A]/10 px-5 py-3.5 text-xs text-[#FF9F0A] space-y-1">
               <div className="flex items-center gap-2 font-semibold">
                 <AlertTriangle className="w-4 h-4" />
-                <span>Bazı VPS uçlarından yanıt alınamadı ({errorEntries.length}/10)</span>
+                <span>Bazı VPS uçlarından yanıt alınamadı ({errorEntries.length}/12)</span>
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-amber-200/80">
                 {errorEntries.map(([k, v]) => (
@@ -910,6 +1068,11 @@ export function HqCockpitClient() {
                         </div>
                       </form>
                     )}
+
+                    <HqQuickCommandExtras
+                      notify={notify}
+                      onScaffoldCreated={() => fetchDashboard(false)}
+                    />
                   </div>
 
                   {/* Son Öğrenme Kuralları Özeti */}
@@ -1417,17 +1580,41 @@ export function HqCockpitClient() {
                                   </div>
                                   <h3 className="text-sm font-semibold text-white">{pr.title}</h3>
                                 </div>
-                                {pr.pr_url && (
-                                  <a
-                                    href={pr.pr_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 px-3 py-1.5 text-xs font-medium text-[#0A84FF] shrink-0"
-                                  >
-                                    <span>GitHub</span>
-                                    <ExternalLink className="w-3.5 h-3.5" />
-                                  </a>
-                                )}
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {String(pr.status).toLowerCase() === "open" && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(busyPrIds[String(pr.id)])}
+                                        onClick={() => handlePrAction(pr, "merge")}
+                                        className="inline-flex items-center gap-1 rounded-xl bg-[#30D158]/15 hover:bg-[#30D158]/25 px-3 py-1.5 text-xs font-medium text-[#30D158] disabled:opacity-40 cursor-pointer"
+                                      >
+                                        <GitMerge className="w-3.5 h-3.5" />
+                                        <span>Merge Et</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(busyPrIds[String(pr.id)])}
+                                        onClick={() => handlePrAction(pr, "close")}
+                                        className="inline-flex items-center gap-1 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 px-3 py-1.5 text-xs font-medium text-[#FF453A] disabled:opacity-40 cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                        <span>Kapat</span>
+                                      </button>
+                                    </>
+                                  )}
+                                  {pr.pr_url && (
+                                    <a
+                                      href={pr.pr_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 px-3 py-1.5 text-xs font-medium text-[#0A84FF]"
+                                    >
+                                      <span>GitHub</span>
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                </div>
                               </div>
 
                               {pr.summary && (
@@ -1669,6 +1856,25 @@ export function HqCockpitClient() {
               )}
 
               {/* ============================================================
+                  6b. OTOMASYONLAR (n8n)
+                 ============================================================ */}
+              {activeView === "automations" && data?.automations && (
+                <HqAutomationsView
+                  automations={data.automations}
+                  onToggleWorkflow={handleToggleWorkflow}
+                  onDraftCreated={() => fetchDashboard(false)}
+                  notify={notify}
+                />
+              )}
+
+              {/* ============================================================
+                  6c. FİNANS & MEDYA
+                 ============================================================ */}
+              {activeView === "finance" && data?.financeMedia && (
+                <HqFinanceMediaView data={data.financeMedia} />
+              )}
+
+              {/* ============================================================
                   7. YETENEKLER, AJANLAR & ÖĞRENME + SLA
                  ============================================================ */}
               {activeView === "skills" && (
@@ -1725,7 +1931,11 @@ export function HqCockpitClient() {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                         {filteredSkills.map((sk) => {
+                          const statusLower = String(sk.install_status || "").toLowerCase();
                           const active = isSkillActive(sk.install_status);
+                          const isRecommended = statusLower === "recommended";
+                          const isRejected = statusLower === "rejected";
+                          const busySkill = Boolean(busySkillIds[String(sk.id)]);
                           return (
                             <div
                               key={String(sk.id)}
@@ -1740,10 +1950,20 @@ export function HqCockpitClient() {
                                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                                       active
                                         ? "bg-[#30D158]/15 text-[#30D158]"
-                                        : "bg-white/[0.06] text-zinc-400"
+                                        : isRecommended
+                                          ? "bg-[#FF9F0A]/15 text-[#FF9F0A]"
+                                          : isRejected
+                                            ? "bg-[#FF453A]/15 text-[#FF453A]"
+                                            : "bg-white/[0.06] text-zinc-400"
                                     }`}
                                   >
-                                    {active ? "AKTİF" : "PLANLANDI"}
+                                    {active
+                                      ? "AKTİF"
+                                      : isRecommended
+                                        ? "ÖNERİLEN"
+                                        : isRejected
+                                          ? "REDDEDİLDİ"
+                                          : "PLANLANDI"}
                                   </span>
                                 </div>
                                 <h3 className="text-sm font-semibold text-white">{sk.name}</h3>
@@ -1751,12 +1971,36 @@ export function HqCockpitClient() {
                                   {sk.description}
                                 </p>
                               </div>
-                              <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-500">
-                                <span className="truncate font-mono">{sk.source_repo || sk.skill_key}</span>
-                                {sk.verified_at && (
-                                  <span className="shrink-0 tabular-nums">
-                                    {formatDateTr(sk.verified_at)}
-                                  </span>
+                              <div className="space-y-2.5 pt-2.5 border-t border-white/[0.06]">
+                                <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                                  <span className="truncate font-mono">{sk.source_repo || sk.skill_key}</span>
+                                  {sk.verified_at && (
+                                    <span className="shrink-0 tabular-nums">
+                                      {formatDateTr(sk.verified_at)}
+                                    </span>
+                                  )}
+                                </div>
+                                {isRecommended && (
+                                  <div className="flex items-center gap-2 pt-1">
+                                    <button
+                                      type="button"
+                                      disabled={busySkill}
+                                      onClick={() => handleSkillDecide(sk, "active")}
+                                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#30D158]/15 hover:bg-[#30D158]/25 py-1.5 text-xs font-medium text-[#30D158] disabled:opacity-40 cursor-pointer"
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                      Sisteme Kur
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busySkill}
+                                      onClick={() => handleSkillDecide(sk, "rejected")}
+                                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 py-1.5 text-xs font-medium text-[#FF453A] disabled:opacity-40 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                      Reddet
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             </div>

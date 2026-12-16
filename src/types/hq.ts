@@ -168,6 +168,77 @@ export interface HqSkill {
   verified_at: string | null;
 }
 
+export interface HqAutomationWorkflow {
+  id: string | number;
+  name: string;
+  active: boolean;
+  nodes_count: number;
+  updated_at: string | null;
+}
+
+export interface HqAutomationDraft {
+  filename: string;
+  name: string;
+  node_count: number;
+  updated_at: string | null;
+}
+
+export interface HqAutomationsData {
+  n8n_connected: boolean;
+  n8n_note: string;
+  workflows: HqAutomationWorkflow[];
+  drafts: HqAutomationDraft[];
+}
+
+export interface HqLedgerEntry {
+  id?: string | number;
+  type?: string;
+  direction?: string;
+  category?: string;
+  project_name?: string;
+  description?: string;
+  amount?: number;
+  currency?: string;
+  date?: string;
+  created_at?: string;
+}
+
+export interface HqSubscriptionEntry {
+  id?: string | number;
+  client_name?: string;
+  company_name?: string;
+  project_name?: string;
+  plan_name?: string;
+  mrr?: number;
+  amount?: number;
+  status?: string;
+  next_billing_at?: string;
+  created_at?: string;
+}
+
+export interface HqSocialAccount {
+  id?: string | number;
+  platform?: string;
+  handle?: string;
+  account_name?: string;
+  project_name?: string;
+  status?: string;
+  followers?: number;
+}
+
+export interface HqRenderItem {
+  filename: string;
+  size_kb: number;
+  created_at: string | null;
+}
+
+export interface HqFinanceMediaData {
+  ledger: HqLedgerEntry[];
+  subscriptions: HqSubscriptionEntry[];
+  social_accounts: HqSocialAccount[];
+  renders: HqRenderItem[];
+}
+
 export interface HqDashboardResponse {
   ok: boolean;
   fetchedAt: string;
@@ -183,5 +254,7 @@ export interface HqDashboardResponse {
   lessons: HqLesson[];
   performance: HqPerformance[];
   skills: HqSkill[];
+  automations: HqAutomationsData;
+  financeMedia: HqFinanceMediaData;
   errors: Record<string, string>;
 }

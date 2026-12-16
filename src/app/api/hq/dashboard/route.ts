@@ -14,6 +14,8 @@ import type {
   HqLesson,
   HqPerformance,
   HqSkill,
+  HqAutomationsData,
+  HqFinanceMediaData,
 } from "@/types/hq";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,8 @@ export async function GET() {
     jobsRes,
     lessonsRes,
     skillsRes,
+    automationsRes,
+    financeMediaRes,
   ] = await Promise.allSettled([
     hqVpsFetch<{ ok: boolean; overview: HqOverview }>("/hq/overview"),
     hqVpsFetch<{ ok: boolean; tasks: HqTask[] }>("/hq/tasks"),
@@ -49,6 +53,8 @@ export async function GET() {
     hqVpsFetch<{ ok: boolean; jobs: HqJob[] }>("/hq/jobs"),
     hqVpsFetch<{ ok: boolean; lessons: HqLesson[]; performance?: HqPerformance[] }>("/hq/lessons"),
     hqVpsFetch<{ ok: boolean; skills: HqSkill[] }>("/hq/skills"),
+    hqVpsFetch<{ ok: boolean } & Partial<HqAutomationsData>>("/hq/automations"),
+    hqVpsFetch<{ ok: boolean } & Partial<HqFinanceMediaData>>("/hq/finance-media"),
   ]);
 
   const errors: Record<string, string> = {};
@@ -131,8 +137,44 @@ export async function GET() {
         ? ((errors.skills = skillsRes.reason?.message || "Ajan yetenekleri alınamadı"), [])
         : [];
 
+  const automations: HqAutomationsData =
+    automationsRes.status === "fulfilled"
+      ? {
+          n8n_connected: Boolean(automationsRes.value?.n8n_connected),
+          n8n_note: String(automationsRes.value?.n8n_note || ""),
+          workflows: Array.isArray(automationsRes.value?.workflows)
+            ? automationsRes.value.workflows
+            : [],
+          drafts: Array.isArray(automationsRes.value?.drafts)
+            ? automationsRes.value.drafts
+            : [],
+        }
+      : ((errors.automations =
+          automationsRes.reason?.message || "Otomasyon verileri alınamadı"),
+        { n8n_connected: false, n8n_note: "", workflows: [], drafts: [] });
+
+  const financeMedia: HqFinanceMediaData =
+    financeMediaRes.status === "fulfilled"
+      ? {
+          ledger: Array.isArray(financeMediaRes.value?.ledger)
+            ? financeMediaRes.value.ledger
+            : [],
+          subscriptions: Array.isArray(financeMediaRes.value?.subscriptions)
+            ? financeMediaRes.value.subscriptions
+            : [],
+          social_accounts: Array.isArray(financeMediaRes.value?.social_accounts)
+            ? financeMediaRes.value.social_accounts
+            : [],
+          renders: Array.isArray(financeMediaRes.value?.renders)
+            ? financeMediaRes.value.renders
+            : [],
+        }
+      : ((errors.finance_media =
+          financeMediaRes.reason?.message || "Finans ve medya verileri alınamadı"),
+        { ledger: [], subscriptions: [], social_accounts: [], renders: [] });
+
   const payload: HqDashboardResponse = {
-    ok: Object.keys(errors).length < 10,
+    ok: Object.keys(errors).length < 12,
     fetchedAt: new Date().toISOString(),
     overview,
     tasks,
@@ -146,6 +188,8 @@ export async function GET() {
     lessons,
     performance,
     skills,
+    automations,
+    financeMedia,
     errors,
   };
 
