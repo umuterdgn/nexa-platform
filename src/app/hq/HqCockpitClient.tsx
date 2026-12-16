@@ -1871,7 +1871,11 @@ export function HqCockpitClient() {
                   6c. FİNANS & MEDYA
                  ============================================================ */}
               {activeView === "finance" && data?.financeMedia && (
-                <HqFinanceMediaView data={data.financeMedia} />
+                <HqFinanceMediaView
+                  data={data.financeMedia}
+                  notify={notify}
+                  onRefresh={() => fetchDashboard(false)}
+                />
               )}
 
               {/* ============================================================

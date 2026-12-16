@@ -17,6 +17,10 @@ import {
   AlertCircle,
   FileJson,
   Sparkles,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
 } from "lucide-react";
 import type {
   HqAutomationsData,
@@ -331,19 +335,231 @@ export function HqAutomationsView({
 /* ============================================================================
    2. FİNANS & MEDYA GÖRÜNÜMÜ
    ============================================================================ */
-export function HqFinanceMediaView({ data }: { data: HqFinanceMediaData }) {
+const PRESET_PROJECTS = [
+  "Nexa ERP",
+  "NexaEdu",
+  "Tam Vaktinde",
+  "NEXAKASAPOS",
+  "StokNet",
+  "Nexa Holding",
+] as const;
+
+const PLATFORM_GUIDES: Record<string, string[]> = {
+  instagram: [
+    "Meta for Developers → Uygulamanız → Instagram Graph API bölümünden uzun ömürlü (60 günlük) Page Access Token üretin.",
+    "Instagram Business Account ID değerini Meta Business Suite veya Graph API Explorer (/me/accounts?fields=instagram_business_account) üzerinden alın.",
+    "Gerekli izinler: instagram_basic, instagram_content_publish, pages_show_list.",
+  ],
+  linkedin: [
+    "LinkedIn Developers → Uygulamanız → Auth sekmesinden 'w_organization_social' yetkili OAuth2 Access Token alın.",
+    "Hesap / Sayfa ID alanına şirket sayfanızın URN kimliğini girin (örn: urn:li:organization:12345678).",
+    "Kişisel profil için 'w_member_social' izni ve urn:li:person:... kimliği kullanılır.",
+  ],
+  x: [
+    "X Developer Portal → Project & App → Keys and Tokens bölümünden OAuth 2.0 User Context Access Token oluşturun.",
+    "Hesap ID alanına X kullanıcı kimliğinizi veya @kullaniciadi bilginizi girin.",
+    "Gerekli yetkiler: tweet.read, tweet.write, users.read, offline.access.",
+  ],
+  facebook: [
+    "Meta for Developers → Graph API Explorer üzerinden ilgili Facebook Sayfanız için Page Access Token üretin.",
+    "Sayfa ID bilgisini Facebook Sayfa Hakkında → Sayfa Şeffaflığı bölümünden kopyalayın.",
+    "Gerekli izinler: pages_manage_posts, pages_read_engagement.",
+  ],
+  youtube: [
+    "Google Cloud Console → YouTube Data API v3 etkinleştirip OAuth 2.0 Refresh / Access Token alın.",
+    "Hesap / Kanal ID alanına YouTube Studio → Özelleştirme → Temel Bilgiler'deki UC... ile başlayan Kanal ID'nizi yazın.",
+    "Gerekli kapsam: https://www.googleapis.com/auth/youtube.upload.",
+  ],
+};
+
+export function HqFinanceMediaView({
+  data,
+  notify,
+  onRefresh,
+}: {
+  data: HqFinanceMediaData;
+  notify: (type: "ok" | "err", text: string) => void;
+  onRefresh: () => void;
+}) {
+  // Sosyal Medya Modal State
+  const [socialModalOpen, setSocialModalOpen] = useState(false);
+  const [socialProjectPreset, setSocialProjectPreset] = useState<string>("Nexa ERP");
+  const [socialCustomProject, setSocialCustomProject] = useState("");
+  const [socialPlatform, setSocialPlatform] = useState<string>("instagram");
+  const [socialLabel, setSocialLabel] = useState("");
+  const [socialAccountId, setSocialAccountId] = useState("");
+  const [socialToken, setSocialToken] = useState("");
+  const [showGuide, setShowGuide] = useState(false);
+  const [savingSocial, setSavingSocial] = useState(false);
+  const [busySocialIds, setBusySocialIds] = useState<Record<string, boolean>>({});
+
+  // Gelir / Gider Defteri Modal State
+  const [ledgerModalOpen, setLedgerModalOpen] = useState(false);
+  const [entryType, setEntryType] = useState<"income" | "expense">("income");
+  const [ledgerAmount, setLedgerAmount] = useState("");
+  const [ledgerProject, setLedgerProject] = useState("Nexa Holding");
+  const [ledgerCategory, setLedgerCategory] = useState("");
+  const [ledgerDescription, setLedgerDescription] = useState("");
+  const [savingLedger, setSavingLedger] = useState(false);
+
+  const handleConnectSocial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const project_name =
+      socialProjectPreset === "__custom__"
+        ? socialCustomProject.trim()
+        : socialProjectPreset;
+
+    if (!project_name) {
+      notify("err", "Lütfen bir ürün / proje adı girin.");
+      return;
+    }
+
+    setSavingSocial(true);
+    try {
+      const res = await fetch("/api/hq/social-accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_name,
+          platform: socialPlatform,
+          account_id: socialAccountId.trim(),
+          access_token: socialToken.trim(),
+          account_label: socialLabel.trim() || socialAccountId.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Hesap bağlanamadı.");
+      }
+
+      notify("ok", `${socialPlatform.toUpperCase()} hesabı (${socialLabel || socialAccountId}) bağlandı.`);
+      setSocialLabel("");
+      setSocialAccountId("");
+      setSocialToken("");
+      setSocialCustomProject("");
+      setSocialModalOpen(false);
+      onRefresh();
+    } catch (err: any) {
+      notify("err", err?.message || "Sosyal medya hesabı bağlanamadı.");
+    } finally {
+      setSavingSocial(false);
+    }
+  };
+
+  const handleToggleSocial = async (id: string | number, currentStatus?: string) => {
+    const key = String(id);
+    if (busySocialIds[key]) return;
+    const isActive = String(currentStatus || "active").toLowerCase() === "active";
+    const nextStatus = isActive ? "paused" : "active";
+
+    setBusySocialIds((p) => ({ ...p, [key]: true }));
+    try {
+      const res = await fetch(`/api/hq/social-accounts/${encodeURIComponent(key)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Durum güncellenemedi.");
+      }
+      notify("ok", `Hesap ${nextStatus === "active" ? "aktif edildi." : "duraklatıldı."}`);
+      onRefresh();
+    } catch (err: any) {
+      notify("err", err?.message || "Hesap durumu değiştirilemedi.");
+    } finally {
+      setBusySocialIds((p) => ({ ...p, [key]: false }));
+    }
+  };
+
+  const handleDeleteSocial = async (id: string | number, label: string) => {
+    if (!window.confirm(`"${label}" sosyal medya hesabını silmek istediğinize emin misiniz?`)) {
+      return;
+    }
+    const key = String(id);
+    setBusySocialIds((p) => ({ ...p, [key]: true }));
+    try {
+      const res = await fetch(`/api/hq/social-accounts/${encodeURIComponent(key)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Hesap silinemedi.");
+      }
+      notify("ok", `"${label}" hesabı kaldırıldı.`);
+      onRefresh();
+    } catch (err: any) {
+      notify("err", err?.message || "Hesap silinemedi.");
+    } finally {
+      setBusySocialIds((p) => ({ ...p, [key]: false }));
+    }
+  };
+
+  const handleAddLedger = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericAmount = Number(ledgerAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      notify("err", "Geçerli bir tutar (TRY) giriniz.");
+      return;
+    }
+
+    setSavingLedger(true);
+    try {
+      const res = await fetch("/api/hq/ledger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entry_type: entryType,
+          amount: numericAmount,
+          category: ledgerCategory.trim() || (entryType === "income" ? "Satış" : "Operasyon"),
+          project_name: ledgerProject.trim() || "Nexa Holding",
+          description: ledgerDescription.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Finans kaydı eklenemedi.");
+      }
+
+      notify(
+        "ok",
+        `${entryType === "income" ? "Gelir" : "Gider"} kaydı (${formatTry(numericAmount)}) eklendi.`,
+      );
+      setLedgerAmount("");
+      setLedgerCategory("");
+      setLedgerDescription("");
+      setLedgerModalOpen(false);
+      onRefresh();
+    } catch (err: any) {
+      notify("err", err?.message || "Defter kaydı eklenemedi.");
+    } finally {
+      setSavingLedger(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Gelir / Gider Defteri */}
       <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 overflow-hidden">
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-[#0A84FF]" />
-            Gelir &amp; Gider Defteri (Ledger)
-          </h2>
-          <span className="text-xs text-zinc-500 tabular-nums">
-            {data.ledger.length} hareket
-          </span>
+        <div className="px-6 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-[#0A84FF]" />
+              Gelir &amp; Gider Defteri (Ledger)
+            </h2>
+            <span className="text-xs text-zinc-500 tabular-nums">
+              {data.ledger.length} hareket
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setLedgerModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-3.5 py-2 text-xs font-medium text-white transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Kayıt Ekle</span>
+          </button>
         </div>
 
         {data.ledger.length === 0 ? (
@@ -381,6 +597,9 @@ export function HqFinanceMediaView({ data }: { data: HqFinanceMediaData }) {
                       </td>
                       <td className="py-3.5 px-5 text-zinc-200">
                         {row.project_name || row.category || "—"}
+                        {row.project_name && row.category && (
+                          <span className="text-zinc-500"> &bull; {row.category}</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-5 text-zinc-400 max-w-md truncate">
                         {row.description || "—"}
@@ -451,41 +670,94 @@ export function HqFinanceMediaView({ data }: { data: HqFinanceMediaData }) {
           )}
         </div>
 
+        {/* Bağlı Sosyal Medya Hesapları Kartı */}
         <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-[#0A84FF]" />
-              Bağlı Sosyal Medya Hesapları
-            </h2>
-            <span className="text-xs text-zinc-500 tabular-nums">
-              {data.social_accounts.length}
-            </span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-[#0A84FF]" />
+                Bağlı Sosyal Medya Hesapları
+              </h2>
+              <span className="text-xs text-zinc-500 tabular-nums">
+                {data.social_accounts.length}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSocialModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-3.5 py-1.5 text-xs font-medium text-white transition cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Hesap Bağla</span>
+            </button>
           </div>
 
           {data.social_accounts.length === 0 ? (
             <p className="py-8 text-center text-xs text-zinc-500">
-              Bağlı sosyal medya hesabı bulunmuyor.
+              Bağlı sosyal medya hesabı bulunmuyor. Sağ üstten ilk hesabınızı bağlayın.
             </p>
           ) : (
             <div className="divide-y divide-white/[0.06]">
-              {data.social_accounts.map((acc, idx) => (
-                <div
-                  key={String(acc.id ?? idx)}
-                  className="py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-white truncate">
-                      {acc.account_name || acc.handle || "Hesap"}
+              {data.social_accounts.map((acc, idx) => {
+                const accId = acc.id ?? idx;
+                const label =
+                  acc.account_label || acc.account_name || acc.handle || acc.account_id || "Hesap";
+                const isActive = String(acc.status || "active").toLowerCase() === "active";
+                const busy = Boolean(busySocialIds[String(accId)]);
+                return (
+                  <div
+                    key={String(accId)}
+                    className="py-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2 py-0.5 text-[10px] font-semibold uppercase">
+                          {acc.platform || "Sosyal"}
+                        </span>
+                        <span className="text-sm font-medium text-white truncate">
+                          {label}
+                        </span>
+                      </div>
+                      <div className="text-xs text-zinc-500 truncate">
+                        {acc.project_name || "Nexa Holding"}
+                      </div>
                     </div>
-                    <div className="text-xs text-zinc-500">
-                      {acc.platform || "Platform"} &bull; {acc.project_name || "Holding"}
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {acc.id !== undefined && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleToggleSocial(acc.id!, acc.status)}
+                            title={isActive ? "Duraklat" : "Aktifleştir"}
+                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-40 ${
+                              isActive ? "bg-[#30D158]" : "bg-zinc-700"
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                                isActive ? "translate-x-4.5" : "translate-x-0.5"
+                              }`}
+                            />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteSocial(acc.id!, label)}
+                            title="Hesabı Sil"
+                            className="p-1.5 rounded-lg text-zinc-500 hover:text-[#FF453A] hover:bg-[#FF453A]/10 transition disabled:opacity-40 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <span className="rounded-full bg-[#30D158]/15 text-[#30D158] px-2.5 py-0.5 text-[11px] font-medium shrink-0">
-                    {acc.status || "Bağlı"}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -526,6 +798,281 @@ export function HqFinanceMediaView({ data }: { data: HqFinanceMediaData }) {
           </div>
         )}
       </div>
+
+      {/* MODAL 1: SOSYAL MEDYA HESABI BAĞLA */}
+      {socialModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#141417] p-6 shadow-2xl space-y-5 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <h3 className="text-base font-semibold text-white">Sosyal Medya Hesabı Bağla</h3>
+              <button
+                type="button"
+                onClick={() => setSocialModalOpen(false)}
+                className="text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConnectSocial} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">
+                    Ürün / Proje
+                  </label>
+                  <select
+                    value={socialProjectPreset}
+                    onChange={(e) => setSocialProjectPreset(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white focus:border-[#0A84FF] focus:outline-none"
+                  >
+                    {PRESET_PROJECTS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                    <option value="__custom__">Diğer (Serbest Metin)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">Platform</label>
+                  <select
+                    value={socialPlatform}
+                    onChange={(e) => setSocialPlatform(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white focus:border-[#0A84FF] focus:outline-none"
+                  >
+                    <option value="instagram">Instagram</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="x">X (Twitter)</option>
+                    <option value="facebook">Facebook</option>
+                    <option value="youtube">YouTube</option>
+                  </select>
+                </div>
+              </div>
+
+              {socialProjectPreset === "__custom__" && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">
+                    Özel Proje Adı
+                  </label>
+                  <input
+                    required
+                    value={socialCustomProject}
+                    onChange={(e) => setSocialCustomProject(e.target.value)}
+                    placeholder="Örn: Nexa Commerce"
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">
+                    Hesap Etiketi
+                  </label>
+                  <input
+                    required
+                    value={socialLabel}
+                    onChange={(e) => setSocialLabel(e.target.value)}
+                    placeholder="@nexaerp"
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">
+                    Hesap / Sayfa ID
+                  </label>
+                  <input
+                    required
+                    value={socialAccountId}
+                    onChange={(e) => setSocialAccountId(e.target.value)}
+                    placeholder="17841400..."
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm font-mono text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-zinc-400">
+                  Access Token
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={socialToken}
+                  onChange={(e) => setSocialToken(e.target.value)}
+                  placeholder="••••••••••••••••••••"
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm font-mono text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                />
+              </div>
+
+              {/* Katlanabilir Hızlı Rehber Kutusu */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#0A0A0C] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowGuide((v) => !v)}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <HelpCircle className="w-3.5 h-3.5 text-[#0A84FF]" />
+                    ID &amp; Token Nereden Alınır? ({socialPlatform.toUpperCase()})
+                  </span>
+                  {showGuide ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-zinc-500" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-zinc-500" />
+                  )}
+                </button>
+                {showGuide && (
+                  <div className="px-3.5 pb-3 pt-1 border-t border-white/[0.06] space-y-1.5 text-[11px] text-zinc-400 leading-relaxed">
+                    {(PLATFORM_GUIDES[socialPlatform] || []).map((line, i) => (
+                      <p key={i}>• {line}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSocialModalOpen(false)}
+                  className="rounded-xl border border-white/[0.08] px-4 py-2 text-xs text-zinc-400 hover:text-white"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSocial}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-4 py-2 text-xs font-medium text-white disabled:opacity-40 cursor-pointer"
+                >
+                  {savingSocial && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{savingSocial ? "Bağlanıyor..." : "Hesabı Bağla"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: MANUEL GELİR / GİDER KAYDI EKLE */}
+      {ledgerModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#141417] p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <h3 className="text-base font-semibold text-white">Manuel Finans Kaydı Ekle</h3>
+              <button
+                type="button"
+                onClick={() => setLedgerModalOpen(false)}
+                className="text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddLedger} className="space-y-4">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#0A0A0C] p-1">
+                <button
+                  type="button"
+                  onClick={() => setEntryType("income")}
+                  className={`py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+                    entryType === "income"
+                      ? "bg-[#30D158]/20 text-[#30D158]"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Gelir (+)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryType("expense")}
+                  className={`py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
+                    entryType === "expense"
+                      ? "bg-[#FF453A]/20 text-[#FF453A]"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  Gider (-)
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-zinc-400">
+                  Tutar (TRY)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  step="any"
+                  value={ledgerAmount}
+                  onChange={(e) => setLedgerAmount(e.target.value)}
+                  placeholder="Örn: 25000"
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm tabular-nums text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">Proje</label>
+                  <input
+                    required
+                    list="hq-project-presets"
+                    value={ledgerProject}
+                    onChange={(e) => setLedgerProject(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white focus:border-[#0A84FF] focus:outline-none"
+                  />
+                  <datalist id="hq-project-presets">
+                    {PRESET_PROJECTS.map((p) => (
+                      <option key={p} value={p} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">Kategori</label>
+                  <input
+                    required
+                    value={ledgerCategory}
+                    onChange={(e) => setLedgerCategory(e.target.value)}
+                    placeholder={entryType === "income" ? "Abonelik / Proje" : "Sunucu / API / Reklam"}
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-zinc-400">Açıklama</label>
+                <textarea
+                  rows={2}
+                  value={ledgerDescription}
+                  onChange={(e) => setLedgerDescription(e.target.value)}
+                  placeholder="Kısa finansal not..."
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#0A0A0C] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#0A84FF] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLedgerModalOpen(false)}
+                  className="rounded-xl border border-white/[0.08] px-4 py-2 text-xs text-zinc-400 hover:text-white"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingLedger}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-4 py-2 text-xs font-medium text-white disabled:opacity-40 cursor-pointer"
+                >
+                  {savingLedger && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{savingLedger ? "Kaydediliyor..." : "Kaydet"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -220,7 +220,9 @@ export interface HqSocialAccount {
   id?: string | number;
   platform?: string;
   handle?: string;
+  account_label?: string;
   account_name?: string;
+  account_id?: string;
   project_name?: string;
   status?: string;
   followers?: number;
