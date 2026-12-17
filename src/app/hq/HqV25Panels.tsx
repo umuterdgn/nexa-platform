@@ -21,6 +21,9 @@ import {
   ChevronDown,
   ChevronUp,
   HelpCircle,
+  Play,
+  Download,
+  Image as ImageIcon,
 } from "lucide-react";
 import type {
   HqAutomationsData,
@@ -147,16 +150,16 @@ export function HqAutomationsView({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-4 py-2.5 text-xs font-medium text-white transition cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-4 min-h-[44px] py-2.5 text-xs font-medium text-white transition cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Yeni Otomasyon Tasarla</span>
         </button>
       </div>
 
-      {/* Canlı n8n Akışları Tablosu */}
+      {/* Canlı n8n Akışları (Masaüstü Tablo + Mobil iOS Ayarlar Kartları) */}
       <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 overflow-hidden">
-        <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+        <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Workflow className="w-4 h-4 text-[#0A84FF]" />
             Canlı n8n Akışları
@@ -171,51 +174,96 @@ export function HqAutomationsView({
             Henüz bağlı n8n iş akışı bulunmuyor.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-[#141417] text-zinc-400">
-                <tr>
-                  <th className="py-3.5 px-5 font-medium">Akış Adı</th>
-                  <th className="py-3.5 px-5 font-medium">Düğüm Sayısı</th>
-                  <th className="py-3.5 px-5 font-medium">Son Güncelleme</th>
-                  <th className="py-3.5 px-5 font-medium text-right">Durum</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {automations.workflows.map((wf) => {
-                  const busy = Boolean(togglingIds[String(wf.id)]);
-                  return (
-                    <tr key={String(wf.id)} className="hover:bg-white/[0.02]">
-                      <td className="py-3.5 px-5 font-medium text-white">{wf.name}</td>
-                      <td className="py-3.5 px-5 text-zinc-300 tabular-nums">
-                        {wf.nodes_count} düğüm
-                      </td>
-                      <td className="py-3.5 px-5 text-zinc-500 tabular-nums">
-                        {formatDateTr(wf.updated_at)}
-                      </td>
-                      <td className="py-3.5 px-5 text-right">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleToggle(wf)}
-                          aria-label={`${wf.name} durumunu değiştir`}
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                            wf.active ? "bg-[#30D158]" : "bg-zinc-700"
+          <>
+            {/* Mobil iOS Ayarlar Satırları */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {automations.workflows.map((wf) => {
+                const busy = Boolean(togglingIds[String(wf.id)]);
+                return (
+                  <div
+                    key={String(wf.id)}
+                    className="px-4 py-3.5 flex items-center justify-between gap-3 min-h-[64px]"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="text-sm font-medium text-white leading-snug break-words">
+                        {wf.name}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 tabular-nums">
+                        <span>{wf.nodes_count} düğüm</span>
+                        <span>&bull;</span>
+                        <span>{formatDateTr(wf.updated_at)}</span>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center justify-center min-h-[44px] pl-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleToggle(wf)}
+                        aria-label={`${wf.name} durumunu değiştir`}
+                        className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                          wf.active ? "bg-[#30D158]" : "bg-zinc-700"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                            wf.active ? "translate-x-6" : "translate-x-1"
                           }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              wf.active ? "translate-x-6" : "translate-x-1"
+                        />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Masaüstü Tablo */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/[0.08] bg-[#141417] text-zinc-400">
+                  <tr>
+                    <th className="py-3.5 px-5 font-medium">Akış Adı</th>
+                    <th className="py-3.5 px-5 font-medium">Düğüm Sayısı</th>
+                    <th className="py-3.5 px-5 font-medium">Son Güncelleme</th>
+                    <th className="py-3.5 px-5 font-medium text-right">Durum</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {automations.workflows.map((wf) => {
+                    const busy = Boolean(togglingIds[String(wf.id)]);
+                    return (
+                      <tr key={String(wf.id)} className="hover:bg-white/[0.02]">
+                        <td className="py-3.5 px-5 font-medium text-white">{wf.name}</td>
+                        <td className="py-3.5 px-5 text-zinc-300 tabular-nums">
+                          {wf.nodes_count} düğüm
+                        </td>
+                        <td className="py-3.5 px-5 text-zinc-500 tabular-nums">
+                          {formatDateTr(wf.updated_at)}
+                        </td>
+                        <td className="py-3.5 px-5 text-right">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleToggle(wf)}
+                            aria-label={`${wf.name} durumunu değiştir`}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                              wf.active ? "bg-[#30D158]" : "bg-zinc-700"
                             }`}
-                          />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                wf.active ? "translate-x-6" : "translate-x-1"
+                              }`}
+                            />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -401,6 +449,11 @@ export function HqFinanceMediaView({
   const [ledgerCategory, setLedgerCategory] = useState("");
   const [ledgerDescription, setLedgerDescription] = useState("");
   const [savingLedger, setSavingLedger] = useState(false);
+
+  // Medya Galerisi State (Lightbox, Caption & Inline Render Oynatıcı)
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; title: string } | null>(null);
+  const [expandedCaptions, setExpandedCaptions] = useState<Record<string, boolean>>({});
+  const [playingRenders, setPlayingRenders] = useState<Record<string, boolean>>({});
 
   const handleConnectSocial = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -763,41 +816,243 @@ export function HqFinanceMediaView({
         </div>
       </div>
 
-      {/* FFmpeg Dinamik Video Render'ları */}
-      <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Üretilen Videolar & Medya Galerisi (media_queue + FFmpeg renders) */}
+      <div className="rounded-2xl border border-white/[0.08] bg-zinc-900/75 p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
             <Film className="w-4 h-4 text-[#0A84FF]" />
-            FFmpeg Dinamik Video Render&apos;ları
+            Üretilen Videolar &amp; Medya Galerisi
           </h2>
           <span className="text-xs text-zinc-500 tabular-nums">
-            {data.renders.length} video
+            {(data.media_queue || []).length} içerik &bull; {data.renders.length} FFmpeg video
           </span>
         </div>
 
-        {data.renders.length === 0 ? (
-          <p className="py-8 text-center text-xs text-zinc-500">
-            Henüz üretilmiş video render kaydı bulunmuyor.
+        {(data.media_queue || []).length === 0 && data.renders.length === 0 ? (
+          <p className="py-10 text-center text-xs text-zinc-500">
+            Henüz üretilmiş video veya medya içeriği bulunmuyor.
           </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-            {data.renders.map((r) => (
-              <div
-                key={r.filename}
-                className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4 space-y-2"
-              >
-                <div className="text-sm font-medium text-white truncate font-mono">
-                  {r.filename}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {/* 1. media_queue (Reels / Story / Carousel / Poster) */}
+            {(data.media_queue || []).map((item) => {
+              const itemKey = String(item.id);
+              const firstImage =
+                Array.isArray(item.media_urls) && item.media_urls.length > 0
+                  ? item.media_urls[0]
+                  : null;
+              const downloadHref = item.video_url || firstImage || item.pdf_url || null;
+              const statusLower = String(item.status || "").toLowerCase();
+              const isPublished =
+                statusLower === "published" ||
+                statusLower === "done" ||
+                statusLower === "yayinlandi";
+              const isCaptionOpen = Boolean(expandedCaptions[itemKey]);
+
+              return (
+                <div
+                  key={`mq-${itemKey}`}
+                  className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4 flex flex-col justify-between gap-3.5"
+                >
+                  <div className="space-y-3">
+                    {item.video_url ? (
+                      <video
+                        src={item.video_url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="w-full rounded-xl bg-black max-h-[420px] object-contain"
+                      />
+                    ) : firstImage ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxImage({
+                            url: firstImage,
+                            title: `${item.project_name} — ${item.format_type}`,
+                          })
+                        }
+                        className="block w-full overflow-hidden rounded-xl bg-black border border-white/[0.06] cursor-pointer group relative"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={firstImage}
+                          alt={item.theme || item.project_name}
+                          className="w-full max-h-[340px] object-cover group-hover:scale-[1.02] transition-transform"
+                        />
+                        <span className="absolute bottom-2 right-2 rounded-lg bg-black/75 px-2.5 py-1 text-[10px] text-white inline-flex items-center gap-1">
+                          <ImageIcon className="w-3 h-3" />
+                          Tam Ekran
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="h-36 rounded-xl bg-[#0A0A0C] border border-white/[0.06] flex items-center justify-center text-xs text-zinc-500">
+                        Önizleme yok
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 text-[11px] font-medium">
+                          {item.format_type || "Medya"}
+                        </span>
+                        <span className="text-xs font-semibold text-white truncate max-w-[140px]">
+                          {item.project_name}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium ${
+                          isPublished
+                            ? "bg-[#30D158]/15 text-[#30D158]"
+                            : "bg-[#FF9F0A]/15 text-[#FF9F0A]"
+                        }`}
+                      >
+                        {isPublished ? "Yayınlandı" : "Bekliyor"}
+                      </span>
+                    </div>
+
+                    {item.caption && (
+                      <div className="space-y-1">
+                        <p
+                          className={`text-xs text-zinc-300 leading-relaxed ${
+                            isCaptionOpen ? "" : "line-clamp-2"
+                          }`}
+                        >
+                          {item.caption}
+                        </p>
+                        {item.caption.length > 90 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCaptions((p) => ({ ...p, [itemKey]: !p[itemKey] }))
+                            }
+                            className="text-[11px] font-medium text-[#0A84FF] hover:underline cursor-pointer"
+                          >
+                            {isCaptionOpen ? "Daha Az Göster" : "Açıklamayı Oku"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-zinc-500 tabular-nums">
+                      {formatDateTr(item.created_at)}
+                    </span>
+                    {downloadHref && (
+                      <a
+                        href={downloadHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] px-3.5 min-h-[44px] sm:min-h-[34px] text-xs font-medium text-white transition"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[#0A84FF]" />
+                        <span>İndir / Aç</span>
+                      </a>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-zinc-400 tabular-nums">
-                  <span>{Number(r.size_kb || 0).toLocaleString("tr-TR")} KB</span>
-                  <span className="text-zinc-500">{formatDateTr(r.created_at)}</span>
+              );
+            })}
+
+            {/* 2. FFmpeg Dinamik .mp4 Render'ları (Proxy Video Stream) */}
+            {data.renders.map((r) => {
+              const streamUrl = `/api/hq/renders/${encodeURIComponent(r.filename)}`;
+              const isPlaying = Boolean(playingRenders[r.filename]);
+              return (
+                <div
+                  key={`render-${r.filename}`}
+                  className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4 flex flex-col justify-between gap-3.5"
+                >
+                  <div className="space-y-3">
+                    {isPlaying ? (
+                      <video
+                        src={streamUrl}
+                        controls
+                        autoPlay
+                        playsInline
+                        preload="metadata"
+                        className="w-full rounded-xl bg-black max-h-[420px] object-contain"
+                      />
+                    ) : (
+                      <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.06] p-5 flex flex-col items-center justify-center gap-2.5 min-h-[160px]">
+                        <div className="h-11 w-11 rounded-2xl bg-[#0A84FF]/15 text-[#0A84FF] flex items-center justify-center">
+                          <Film className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-mono text-zinc-300 text-center break-all">
+                          {r.filename}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-zinc-400 tabular-nums">
+                      <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] text-zinc-300">
+                        FFmpeg MP4
+                      </span>
+                      <span>{Number(r.size_kb || 0).toLocaleString("tr-TR")} KB</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-zinc-500 tabular-nums">
+                      {formatDateTr(r.created_at)}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPlayingRenders((p) => ({
+                            ...p,
+                            [r.filename]: !p[r.filename],
+                          }))
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0A84FF] hover:bg-[#0A84FF]/90 px-3.5 min-h-[44px] sm:min-h-[34px] text-xs font-medium text-white transition cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>{isPlaying ? "Kapat" : "İzle"}</span>
+                      </button>
+                      <a
+                        href={streamUrl}
+                        download={r.filename}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] px-3 min-h-[44px] sm:min-h-[34px] text-xs text-zinc-200 transition"
+                        title="İndir"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
+
+      {/* TAM EKRAN GÖRSEL LIGHTBOX */}
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+          onClick={() => setLightboxImage(null)}
+        >
+          <div className="w-full max-w-4xl flex items-center justify-between pb-3 text-white">
+            <span className="text-sm font-medium truncate">{lightboxImage.title}</span>
+            <button
+              type="button"
+              onClick={() => setLightboxImage(null)}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxImage.url}
+            alt={lightboxImage.title}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[82vh] max-w-full rounded-2xl object-contain border border-white/10"
+          />
+        </div>
+      )}
 
       {/* MODAL 1: SOSYAL MEDYA HESABI BAĞLA */}
       {socialModalOpen && (

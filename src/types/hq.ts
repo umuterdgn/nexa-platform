@@ -234,11 +234,26 @@ export interface HqRenderItem {
   created_at: string | null;
 }
 
+export interface HqMediaQueueItem {
+  id: string | number;
+  project_name: string;
+  format_type: string;
+  theme?: string | null;
+  caption?: string | null;
+  video_url?: string | null;
+  media_urls?: string[] | null;
+  pdf_url?: string | null;
+  status: string;
+  published_platforms?: string[] | string | null;
+  created_at: string | null;
+}
+
 export interface HqFinanceMediaData {
   ledger: HqLedgerEntry[];
   subscriptions: HqSubscriptionEntry[];
   social_accounts: HqSocialAccount[];
   renders: HqRenderItem[];
+  media_queue: HqMediaQueueItem[];
 }
 
 export interface HqDashboardResponse {

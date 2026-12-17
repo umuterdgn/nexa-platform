@@ -168,10 +168,13 @@ export async function GET() {
           renders: Array.isArray(financeMediaRes.value?.renders)
             ? financeMediaRes.value.renders
             : [],
+          media_queue: Array.isArray(financeMediaRes.value?.media_queue)
+            ? financeMediaRes.value.media_queue
+            : [],
         }
       : ((errors.finance_media =
           financeMediaRes.reason?.message || "Finans ve medya verileri alınamadı"),
-        { ledger: [], subscriptions: [], social_accounts: [], renders: [] });
+        { ledger: [], subscriptions: [], social_accounts: [], renders: [], media_queue: [] });
 
   const payload: HqDashboardResponse = {
     ok: Object.keys(errors).length < 12,

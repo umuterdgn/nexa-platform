@@ -34,6 +34,9 @@ import {
   Workflow,
   Wallet,
   GitMerge,
+  MoreHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   HqAutomationsView,
@@ -148,6 +151,9 @@ export function HqCockpitClient() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [activeView, setActiveView] = useState<ViewId>("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const [mobileKanbanTab, setMobileKanbanTab] = useState<HqTaskStatus>("todo");
+  const [expandedTaskIds, setExpandedTaskIds] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Hızlı Komut (Overview)
@@ -615,10 +621,46 @@ export function HqCockpitClient() {
   const selectView = (id: ViewId) => {
     setActiveView(id);
     setMobileMenuOpen(false);
+    setMoreSheetOpen(false);
   };
 
+  const moreSheetItems: { id: ViewId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    {
+      id: "mail",
+      label: "Mail & Satış",
+      icon: <Mail className="w-5 h-5" />,
+      badge: data?.emails?.length,
+    },
+    {
+      id: "jobs",
+      label: "İş Kuyruğu & PR",
+      icon: <GitPullRequest className="w-5 h-5" />,
+      badge: activeJobsCount || data?.prs?.length,
+    },
+    {
+      id: "proposals",
+      label: "Ar-Ge Onayları",
+      icon: <Lightbulb className="w-5 h-5" />,
+      badge: ov?.pending_rd,
+    },
+    {
+      id: "repos",
+      label: "Repo Hafızası",
+      icon: <FolderGit2 className="w-5 h-5" />,
+      badge: data?.repos?.length,
+    },
+    {
+      id: "skills",
+      label: "Yetenekler & SLA",
+      icon: <Sparkles className="w-5 h-5" />,
+      badge: totalSkillsCount,
+    },
+  ];
+
+  const isMoreViewActive = moreSheetItems.some((m) => m.id === activeView);
+
   return (
-    <div className="min-h-screen bg-[#0A0A0C] text-zinc-100 flex">
+    <div className="min-h-screen bg-[#0A0A0C] text-zinc-100 flex overflow-x-hidden">
       {/* SOL KENAR ÇUBUĞU (macOS / iOS Sidebar - Masaüstü) */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 border-r border-white/[0.08] bg-[#000000]/95 backdrop-blur-xl px-3.5 py-5 justify-between z-30">
         <div>
@@ -747,19 +789,23 @@ export function HqCockpitClient() {
 
       {/* ANA İÇERİK ALANI */}
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0">
-        {/* SADE ÜST DURUM ÇUBUĞU */}
-        <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#0A0A0C]/85 backdrop-blur-xl">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+        {/* SADE ÜST DURUM ÇUBUĞU (Mobilde tek kompakt satır, 0px yatay taşma) */}
+        <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#0A0A0C]/90 backdrop-blur-xl">
+          <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-xl border border-white/[0.08] bg-zinc-900/75 text-zinc-300"
+                className="hidden md:inline-flex lg:hidden p-2 rounded-xl border border-white/[0.08] bg-zinc-900/75 text-zinc-300"
               >
                 <Menu className="w-4 h-4" />
               </button>
+              <span
+                className={`md:hidden h-2.5 w-2.5 rounded-full shrink-0 ${devops.dot}`}
+                title={`DevOps: ${devops.label}`}
+              />
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                <h1 className="text-[15px] sm:text-lg font-semibold tracking-tight text-white truncate">
                   {navItems.find((n) => n.id === activeView)?.label || "Komuta Kokpiti"}
                 </h1>
                 {data?.fetchedAt && (
@@ -770,8 +816,15 @@ export function HqCockpitClient() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5">
-              {/* DevOps Sağlık & Kaynak */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              {/* Mobil Kompakt RAM / Disk Chip */}
+              <div className="flex md:hidden items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] px-2 py-1 text-[10px] text-zinc-300 tabular-nums">
+                <span>R {ov ? `%${ov.ram_used_pct}` : "—"}</span>
+                <span className="text-white/15">·</span>
+                <span>D {ov ? `%${ov.disk_used_pct}` : "—"}</span>
+              </div>
+
+              {/* Masaüstü DevOps Sağlık & Kaynak */}
               <div className="hidden md:flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#141417] px-3.5 py-1.5 text-xs tabular-nums">
                 <span className={`inline-flex items-center gap-1.5 font-medium ${devops.text}`}>
                   <span className={`h-2 w-2 rounded-full ${devops.dot}`} />
@@ -806,31 +859,22 @@ export function HqCockpitClient() {
                 <span>60sn</span>
               </button>
 
-              {/* Yenile */}
+              {/* Yenile (mobilde min 44x44) */}
               <button
                 type="button"
                 onClick={() => fetchDashboard(true)}
                 disabled={refreshing}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-200 transition disabled:opacity-50 cursor-pointer"
+                aria-label="Yenile"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-zinc-800/80 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 px-2.5 sm:px-3 sm:py-1.5 text-xs font-medium text-zinc-200 transition disabled:opacity-50 cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#0A84FF]" : "text-zinc-400"}`} />
+                <RefreshCw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${refreshing ? "animate-spin text-[#0A84FF]" : "text-zinc-300"}`} />
                 <span className="hidden sm:inline">Yenile</span>
-              </button>
-
-              {/* Çıkış (küçük ekranlar için) */}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="lg:hidden p-2 rounded-xl border border-white/[0.08] bg-[#141417] text-zinc-400 hover:text-[#FF453A]"
-                title="Çıkış Yap"
-              >
-                <LogOut className="w-4 h-4" />
               </button>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <main className="flex-1 max-w-[1440px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-6 pb-28 md:pb-8 space-y-6">
           {/* Bildirim */}
           {toast && (
             <div
@@ -1127,40 +1171,98 @@ export function HqCockpitClient() {
               )}
 
               {/* ============================================================
-                  2. GÖREVLER (KANBAN)
+                  2. GÖREVLER (KANBAN — Mobil Segmented + Genişletilebilir Log)
                  ============================================================ */}
               {activeView === "kanban" && (
-                <div className="space-y-5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <select
-                      value={deptFilter}
-                      onChange={(e) => setDeptFilter(e.target.value)}
-                      className="rounded-xl border border-white/[0.08] bg-[#141417] px-3.5 py-2 text-xs text-white focus:border-[#0A84FF] focus:outline-none"
-                    >
-                      <option value="ALL">Tüm Departmanlar</option>
-                      {departments.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={projectFilter}
-                      onChange={(e) => setProjectFilter(e.target.value)}
-                      className="rounded-xl border border-white/[0.08] bg-[#141417] px-3.5 py-2 text-xs text-white focus:border-[#0A84FF] focus:outline-none"
-                    >
-                      <option value="ALL">Tüm Projeler</option>
+                <div className="space-y-4">
+                  {/* Yatay Kaydırılabilir Proje & Departman Filtre Pill'leri */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setProjectFilter("ALL")}
+                        className={`shrink-0 rounded-full px-3.5 min-h-[36px] text-xs font-medium border transition cursor-pointer ${
+                          projectFilter === "ALL"
+                            ? "bg-[#0A84FF] text-white border-[#0A84FF]"
+                            : "bg-[#141417] text-zinc-400 border-white/[0.08]"
+                        }`}
+                      >
+                        Tüm Projeler
+                      </button>
                       {projects.map((p) => (
-                        <option key={p} value={p}>
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setProjectFilter(p)}
+                          className={`shrink-0 rounded-full px-3.5 min-h-[36px] text-xs font-medium border transition cursor-pointer ${
+                            projectFilter === p
+                              ? "bg-[#0A84FF] text-white border-[#0A84FF]"
+                              : "bg-[#141417] text-zinc-400 border-white/[0.08]"
+                          }`}
+                        >
                           {p}
-                        </option>
+                        </button>
                       ))}
-                    </select>
+                    </div>
 
-                    <span className="ml-auto text-xs text-zinc-500 tabular-nums">
-                      {filteredTasks.length} görev
-                    </span>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                      <button
+                        type="button"
+                        onClick={() => setDeptFilter("ALL")}
+                        className={`shrink-0 rounded-full px-3 min-h-[32px] text-[11px] font-medium border transition cursor-pointer ${
+                          deptFilter === "ALL"
+                            ? "bg-white/15 text-white border-white/20"
+                            : "bg-[#141417] text-zinc-400 border-white/[0.08]"
+                        }`}
+                      >
+                        Tüm Departmanlar
+                      </button>
+                      {departments.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDeptFilter(d)}
+                          className={`shrink-0 rounded-full px-3 min-h-[32px] text-[11px] font-medium border transition cursor-pointer ${
+                            deptFilter === d
+                              ? "bg-white/15 text-white border-white/20"
+                              : "bg-[#141417] text-zinc-400 border-white/[0.08]"
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                      <span className="ml-auto shrink-0 text-xs text-zinc-500 tabular-nums pl-2">
+                        {filteredTasks.length} görev
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Mobil iOS Segmented Control (Tek Sütun Görünüm) */}
+                  <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/[0.08] bg-[#141417] p-1 lg:hidden">
+                    {(
+                      [
+                        { key: "todo", label: "Yapılacak" },
+                        { key: "in_progress", label: "Devam" },
+                        { key: "done", label: "Bitti" },
+                      ] as { key: HqTaskStatus; label: string }[]
+                    ).map((seg) => {
+                      const cnt = filteredTasks.filter((t) => t.status === seg.key).length;
+                      const active = mobileKanbanTab === seg.key;
+                      return (
+                        <button
+                          key={seg.key}
+                          type="button"
+                          onClick={() => setMobileKanbanTab(seg.key)}
+                          className={`min-h-[44px] rounded-xl text-xs font-medium transition tabular-nums cursor-pointer ${
+                            active
+                              ? "bg-[#0A84FF] text-white"
+                              : "text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {seg.label} ({cnt})
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -1172,10 +1274,13 @@ export function HqCockpitClient() {
                       ] as { key: HqTaskStatus; title: string; dot: string }[]
                     ).map((col) => {
                       const colTasks = filteredTasks.filter((t) => t.status === col.key);
+                      const hiddenOnMobile = mobileKanbanTab !== col.key;
                       return (
                         <div
                           key={col.key}
-                          className="rounded-2xl border border-white/[0.08] bg-zinc-900/60 p-4 space-y-3"
+                          className={`${
+                            hiddenOnMobile ? "hidden lg:block" : "block"
+                          } rounded-2xl border border-white/[0.08] bg-zinc-900/60 p-4 space-y-3`}
                         >
                           <div className="flex items-center justify-between px-1 pb-2 border-b border-white/[0.06]">
                             <span className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-200">
@@ -1194,10 +1299,13 @@ export function HqCockpitClient() {
                           ) : (
                             <div className="space-y-3">
                               {colTasks.map((task) => {
-                                const busy = Boolean(busyTaskIds[String(task.id)]);
+                                const taskKey = String(task.id);
+                                const busy = Boolean(busyTaskIds[taskKey]);
+                                const isLongDesc = (task.description || "").length > 160;
+                                const isExpanded = Boolean(expandedTaskIds[taskKey]);
                                 return (
                                   <div
-                                    key={String(task.id)}
+                                    key={taskKey}
                                     className="rounded-2xl border border-white/[0.08] bg-[#141417] p-4 space-y-2.5"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1208,19 +1316,51 @@ export function HqCockpitClient() {
                                       >
                                         {task.priority}
                                       </span>
-                                      <span className="text-[11px] text-zinc-500 truncate">
+                                      <span className="text-[11px] text-zinc-500 truncate max-w-[200px]">
                                         {task.source_dept} &bull; {task.project_name}
                                       </span>
                                     </div>
-                                    <h3 className="text-sm font-medium text-white leading-snug">
+                                    <h3 className="text-sm font-medium text-white leading-snug break-words">
                                       {task.title}
                                     </h3>
                                     {task.description && (
-                                      <p className="text-xs text-zinc-400 line-clamp-3 leading-relaxed">
-                                        {task.description}
-                                      </p>
+                                      <div className="space-y-1.5">
+                                        <p
+                                          className={`text-xs text-zinc-400 leading-relaxed break-words ${
+                                            isExpanded
+                                              ? "whitespace-pre-wrap rounded-xl bg-[#0A0A0C] border border-white/[0.06] p-3 font-mono text-[11px] max-h-64 overflow-y-auto"
+                                              : "line-clamp-2"
+                                          }`}
+                                        >
+                                          {task.description}
+                                        </p>
+                                        {isLongDesc && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setExpandedTaskIds((p) => ({
+                                                ...p,
+                                                [taskKey]: !p[taskKey],
+                                              }))
+                                            }
+                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0A84FF] hover:underline min-h-[36px] sm:min-h-0 cursor-pointer"
+                                          >
+                                            {isExpanded ? (
+                                              <>
+                                                <ChevronUp className="w-3.5 h-3.5" />
+                                                <span>Logu Gizle</span>
+                                              </>
+                                            ) : (
+                                              <>
+                                                <ChevronDown className="w-3.5 h-3.5" />
+                                                <span>Detay / Logu Göster</span>
+                                              </>
+                                            )}
+                                          </button>
+                                        )}
+                                      </div>
                                     )}
-                                    <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                                    <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                                       <span className="text-[11px] text-zinc-500 tabular-nums">
                                         {formatDateTr(task.created_at)}
                                       </span>
@@ -1235,9 +1375,9 @@ export function HqCockpitClient() {
                                                 col.key === "done" ? "in_progress" : "todo",
                                               )
                                             }
-                                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-300 disabled:opacity-40 cursor-pointer"
+                                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.08] px-3 min-h-[44px] sm:min-h-[30px] text-xs sm:text-[11px] text-zinc-300 disabled:opacity-40 cursor-pointer"
                                           >
-                                            <ArrowLeft className="w-3 h-3" />
+                                            <ArrowLeft className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                             Geri
                                           </button>
                                         )}
@@ -1246,10 +1386,10 @@ export function HqCockpitClient() {
                                             type="button"
                                             disabled={busy}
                                             onClick={() => handleTaskStatus(task, "in_progress")}
-                                            className="inline-flex items-center gap-1 rounded-lg bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 px-2.5 py-1 text-[11px] font-medium text-[#0A84FF] disabled:opacity-40 cursor-pointer"
+                                            className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 px-3.5 min-h-[44px] sm:min-h-[30px] text-xs sm:text-[11px] font-medium text-[#0A84FF] disabled:opacity-40 cursor-pointer"
                                           >
                                             İlerlet
-                                            <ArrowRight className="w-3 h-3" />
+                                            <ArrowRight className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                           </button>
                                         )}
                                         {col.key === "in_progress" && (
@@ -1257,9 +1397,9 @@ export function HqCockpitClient() {
                                             type="button"
                                             disabled={busy}
                                             onClick={() => handleTaskStatus(task, "done")}
-                                            className="inline-flex items-center gap-1 rounded-lg bg-[#30D158]/15 hover:bg-[#30D158]/25 px-2.5 py-1 text-[11px] font-medium text-[#30D158] disabled:opacity-40 cursor-pointer"
+                                            className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#30D158]/15 hover:bg-[#30D158]/25 px-3.5 min-h-[44px] sm:min-h-[30px] text-xs sm:text-[11px] font-medium text-[#30D158] disabled:opacity-40 cursor-pointer"
                                           >
-                                            <Check className="w-3 h-3" />
+                                            <Check className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                                             Tamamla
                                           </button>
                                         )}
@@ -2124,6 +2264,108 @@ export function HqCockpitClient() {
           )}
         </main>
       </div>
+
+      {/* MOBİL SABİT iOS ALT SEKME ÇUBUĞU (Bottom Tab Bar — < md) */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-xl bg-[#0A0A0C]/90 border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5 px-1 pt-1 pb-1.5">
+          {(
+            [
+              { id: "overview", label: "Özet", icon: <LayoutGrid className="w-5 h-5" /> },
+              { id: "kanban", label: "Görevler", icon: <CheckSquare className="w-5 h-5" /> },
+              { id: "finance", label: "Medya", icon: <Wallet className="w-5 h-5" /> },
+              { id: "automations", label: "Akışlar", icon: <Workflow className="w-5 h-5" /> },
+            ] as { id: ViewId; label: string; icon: React.ReactNode }[]
+          ).map((tab) => {
+            const active = activeView === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => selectView(tab.id)}
+                className={`flex flex-col items-center justify-center gap-1 min-h-[50px] rounded-xl transition cursor-pointer ${
+                  active ? "text-[#0A84FF]" : "text-zinc-500"
+                }`}
+              >
+                {tab.icon}
+                <span className="text-[10px] font-medium leading-none">{tab.label}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMoreSheetOpen(true)}
+            className={`flex flex-col items-center justify-center gap-1 min-h-[50px] rounded-xl transition cursor-pointer ${
+              isMoreViewActive || moreSheetOpen ? "text-[#0A84FF]" : "text-zinc-500"
+            }`}
+          >
+            <MoreHorizontal className="w-5 h-5" />
+            <span className="text-[10px] font-medium leading-none">Diğer</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* MOBİL iOS BOTTOM SHEET ("Diğer" Menüsü) */}
+      {moreSheetOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setMoreSheetOpen(false)}
+          />
+          <div className="relative z-10 rounded-t-3xl border-t border-white/[0.1] bg-[#141417] px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-2 shadow-2xl">
+            <div className="mx-auto w-10 h-1 rounded-full bg-zinc-700 mb-3" />
+            <div className="flex items-center justify-between px-2 pb-2">
+              <span className="text-sm font-semibold text-white">Diğer Bölümler</span>
+              <button
+                type="button"
+                onClick={() => setMoreSheetOpen(false)}
+                className="p-2 rounded-xl text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              {moreSheetItems.map((item) => {
+                const active = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectView(item.id)}
+                    className={`w-full flex items-center justify-between px-4 min-h-[48px] rounded-2xl text-sm font-medium transition cursor-pointer ${
+                      active
+                        ? "bg-[#0A84FF]/15 text-[#0A84FF]"
+                        : "bg-white/[0.03] text-zinc-200 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </span>
+                    {typeof item.badge === "number" && item.badge > 0 && (
+                      <span className="text-xs tabular-nums px-2.5 py-0.5 rounded-full bg-white/[0.08] text-zinc-300">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.08]">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-[#FF453A]/15 text-[#FF453A] text-sm font-medium cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Çıkış Yap</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
