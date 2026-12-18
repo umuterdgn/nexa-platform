@@ -303,6 +303,110 @@ export interface HqRenderedVideoResult {
   lang?: string | null;
 }
 
+export interface HqBrainToolCall {
+  name?: string;
+  tool?: string;
+  args?: unknown;
+  result?: unknown;
+}
+
+export interface HqBrainSideEffects {
+  memories_added?: number | unknown[];
+  lessons_added?: number | unknown[];
+  proposals_created?: number | unknown[];
+  signals_resolved?: number | unknown[];
+  summary?: string[];
+  [key: string]: unknown;
+}
+
+export interface HqBrainConversation {
+  id: string | number;
+  session_id?: string;
+  role: "user" | "assistant" | "system" | string;
+  content?: string;
+  message?: string;
+  model?: string | null;
+  tool_calls?: (string | HqBrainToolCall)[] | null;
+  used_tools?: (string | HqBrainToolCall)[] | null;
+  side_effects?: HqBrainSideEffects | string[] | null;
+  created_at?: string | null;
+}
+
+export interface HqBrainProposal {
+  id: string | number;
+  title: string;
+  kind?: string | null;
+  dept?: string | null;
+  project_name?: string | null;
+  summary?: string | null;
+  pros_cons?:
+    | string
+    | {
+        pros?: string[] | string;
+        cons?: string[] | string;
+      }
+    | null;
+  action_payload?: unknown;
+  status: "pending" | "approved" | "rejected" | string;
+  decision_note?: string | null;
+  execution_result?: unknown;
+  created_at?: string | null;
+  decided_at?: string | null;
+}
+
+export type HqBrainMemoryCategory =
+  | "preference"
+  | "decision"
+  | "rule"
+  | "vision"
+  | "note"
+  | string;
+
+export interface HqBrainMemory {
+  id: string | number;
+  category: HqBrainMemoryCategory;
+  content?: string;
+  memory_text?: string;
+  title?: string | null;
+  importance?: number | string | null;
+  source?: string | null;
+  created_at?: string | null;
+}
+
+export interface HqBrainSignal {
+  id: string | number;
+  dept?: string | null;
+  severity?: "critical" | "high" | "medium" | "low" | string | null;
+  project_name?: string | null;
+  signal_type?: string | null;
+  message: string;
+  status?: "open" | "resolved" | "dismissed" | string | null;
+  created_at?: string | null;
+}
+
+export interface HqBrainStateResponse {
+  ok: boolean;
+  conversations: HqBrainConversation[];
+  proposals: HqBrainProposal[];
+  memories: HqBrainMemory[];
+  signals: HqBrainSignal[];
+}
+
+export interface HqBrainChatResponse {
+  ok: boolean;
+  model?: string | null;
+  reply: string;
+  used_tools?: (string | HqBrainToolCall)[];
+  tool_calls?: (string | HqBrainToolCall)[];
+  side_effects?: HqBrainSideEffects | string[] | null;
+}
+
+export interface HqBrainSummary {
+  pendingProposals: number;
+  openSignals: number;
+  badgeCount: number;
+}
+
 export interface HqDashboardResponse {
   ok: boolean;
   fetchedAt: string;
@@ -320,5 +424,6 @@ export interface HqDashboardResponse {
   skills: HqSkill[];
   automations: HqAutomationsData;
   financeMedia: HqFinanceMediaData;
+  brainSummary?: HqBrainSummary;
   errors: Record<string, string>;
 }

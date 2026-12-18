@@ -16,6 +16,8 @@ import type {
   HqSkill,
   HqAutomationsData,
   HqFinanceMediaData,
+  HqBrainStateResponse,
+  HqBrainSummary,
 } from "@/types/hq";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +44,7 @@ export async function GET() {
     skillsRes,
     automationsRes,
     financeMediaRes,
+    brainStateRes,
   ] = await Promise.allSettled([
     hqVpsFetch<{ ok: boolean; overview: HqOverview }>("/hq/overview"),
     hqVpsFetch<{ ok: boolean; tasks: HqTask[] }>("/hq/tasks"),
@@ -55,6 +58,7 @@ export async function GET() {
     hqVpsFetch<{ ok: boolean; skills: HqSkill[] }>("/hq/skills"),
     hqVpsFetch<{ ok: boolean } & Partial<HqAutomationsData>>("/hq/automations"),
     hqVpsFetch<{ ok: boolean } & Partial<HqFinanceMediaData>>("/hq/finance-media"),
+    hqVpsFetch<Partial<HqBrainStateResponse>>("/hq/brain/state?session_id=default"),
   ]);
 
   const errors: Record<string, string> = {};
@@ -176,6 +180,32 @@ export async function GET() {
           financeMediaRes.reason?.message || "Finans ve medya verileri alınamadı"),
         { ledger: [], subscriptions: [], social_accounts: [], renders: [], media_queue: [] });
 
+  let brainSummary: HqBrainSummary = {
+    pendingProposals: 0,
+    openSignals: 0,
+    badgeCount: 0,
+  };
+  if (brainStateRes.status === "fulfilled" && brainStateRes.value) {
+    const bProposals = Array.isArray(brainStateRes.value.proposals)
+      ? brainStateRes.value.proposals
+      : [];
+    const bSignals = Array.isArray(brainStateRes.value.signals)
+      ? brainStateRes.value.signals
+      : [];
+    const pendingProposals = bProposals.filter(
+      (p) => String(p.status || "").toLowerCase() === "pending",
+    ).length;
+    const openSignals = bSignals.filter((s) => {
+      const st = String(s.status || "open").toLowerCase();
+      return st === "open" || st === "active" || st === "new";
+    }).length;
+    brainSummary = {
+      pendingProposals,
+      openSignals,
+      badgeCount: pendingProposals + openSignals,
+    };
+  }
+
   const payload: HqDashboardResponse = {
     ok: Object.keys(errors).length < 12,
     fetchedAt: new Date().toISOString(),
@@ -193,6 +223,7 @@ export async function GET() {
     skills,
     automations,
     financeMedia,
+    brainSummary,
     errors,
   };
 

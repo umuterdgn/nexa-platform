@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   LayoutGrid,
+  Brain,
   FolderKanban,
   CheckSquare,
   Mail,
@@ -626,7 +627,15 @@ export function HqCockpitClient() {
     setMoreSheetOpen(false);
   };
 
+  const brainBadgeCount = data?.brainSummary?.badgeCount ?? 0;
+
   const moreSheetItems: { id: ViewId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    {
+      id: "automations",
+      label: "Otomasyonlar (n8n)",
+      icon: <Workflow className="w-5 h-5" />,
+      badge: data?.automations?.workflows?.length,
+    },
     {
       id: "mail",
       label: "Mail & Satış",
@@ -679,6 +688,20 @@ export function HqCockpitClient() {
           </div>
 
           <nav className="space-y-1">
+            <Link
+              href="/hq/brain"
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-gradient-to-r from-[#0A84FF]/15 to-[#5E5CE6]/15 border border-[#0A84FF]/25 text-white hover:from-[#0A84FF]/25 hover:to-[#5E5CE6]/25 transition mb-1.5"
+            >
+              <span className="flex items-center gap-2.5">
+                <Brain className="w-4 h-4 text-[#0A84FF]" />
+                <span>Nexa Brain</span>
+              </span>
+              {brainBadgeCount > 0 && (
+                <span className="text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[#FF453A] text-white">
+                  {brainBadgeCount}
+                </span>
+              )}
+            </Link>
             <Link
               href="/hq/projects"
               className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
@@ -766,6 +789,21 @@ export function HqCockpitClient() {
                 </button>
               </div>
               <nav className="space-y-1">
+                <Link
+                  href="/hq/brain"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-[#0A84FF]/15 to-[#5E5CE6]/15 border border-[#0A84FF]/25 text-white transition mb-1.5"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Brain className="w-4 h-4 text-[#0A84FF]" />
+                    <span>Nexa Brain</span>
+                  </span>
+                  {brainBadgeCount > 0 && (
+                    <span className="text-xs font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[#FF453A] text-white">
+                      {brainBadgeCount}
+                    </span>
+                  )}
+                </Link>
                 <Link
                   href="/hq/projects"
                   onClick={() => setMobileMenuOpen(false)}
@@ -2299,12 +2337,36 @@ export function HqCockpitClient() {
       {/* MOBİL SABİT iOS ALT SEKME ÇUBUĞU (Bottom Tab Bar — < md) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-xl bg-[#0A0A0C]/90 border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]">
         <div className="grid grid-cols-5 px-1 pt-1 pb-1.5">
+          <button
+            type="button"
+            onClick={() => selectView("overview")}
+            className={`flex flex-col items-center justify-center gap-1 min-h-[50px] rounded-xl transition cursor-pointer ${
+              activeView === "overview" ? "text-[#0A84FF]" : "text-zinc-500"
+            }`}
+          >
+            <LayoutGrid className="w-5 h-5" />
+            <span className="text-[10px] font-medium leading-none">Özet</span>
+          </button>
+
+          <Link
+            href="/hq/brain"
+            className="flex flex-col items-center justify-center gap-1 min-h-[50px] rounded-xl text-[#0A84FF] transition"
+          >
+            <span className="relative">
+              <Brain className="w-5 h-5" />
+              {brainBadgeCount > 0 && (
+                <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#FF453A] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                  {brainBadgeCount}
+                </span>
+              )}
+            </span>
+            <span className="text-[10px] font-semibold leading-none">Brain</span>
+          </Link>
+
           {(
             [
-              { id: "overview", label: "Özet", icon: <LayoutGrid className="w-5 h-5" /> },
               { id: "kanban", label: "Görevler", icon: <CheckSquare className="w-5 h-5" /> },
               { id: "finance", label: "Medya", icon: <Wallet className="w-5 h-5" /> },
-              { id: "automations", label: "Akışlar", icon: <Workflow className="w-5 h-5" /> },
             ] as { id: ViewId; label: string; icon: React.ReactNode }[]
           ).map((tab) => {
             const active = activeView === tab.id;
