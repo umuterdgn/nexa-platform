@@ -256,6 +256,53 @@ export interface HqFinanceMediaData {
   media_queue: HqMediaQueueItem[];
 }
 
+export type HqProjectStatus = "active" | "paused" | "archived" | string;
+
+export interface HqProjectStats {
+  contents_count?: number;
+  leads_count?: number;
+  [key: string]: unknown;
+}
+
+export interface HqProject {
+  id: string | number;
+  name: string;
+  slug?: string | null;
+  category?: string | null;
+  status: HqProjectStatus;
+  priority_weight?: number | null;
+  app_url?: string | null;
+  github_repo?: string | null;
+  last_commit_sha?: string | null;
+  last_scanned_at?: string | null;
+  accent_color?: string | null;
+  asset_folder?: string | null;
+  description?: string | null;
+  target_audience?: string | null;
+  brand_voice?: string | null;
+  keywords?: string | string[] | null;
+  target_markets?: (string | { market?: string; country?: string; lang?: string; code?: string })[] | string | null;
+  languages?: string[] | null;
+  deep_context?: string | null;
+  stats?: HqProjectStats | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface HqProjectDetailResponse {
+  ok: boolean;
+  project: HqProject;
+  recent_contents: HqMediaQueueItem[];
+  recent_leads: HqLead[];
+}
+
+export interface HqRenderedVideoResult {
+  public_video_url?: string | null;
+  duration_sec?: number | null;
+  theme?: string | null;
+  lang?: string | null;
+}
+
 export interface HqDashboardResponse {
   ok: boolean;
   fetchedAt: string;

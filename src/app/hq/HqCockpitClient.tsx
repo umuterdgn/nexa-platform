@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   LayoutGrid,
+  FolderKanban,
   CheckSquare,
   Mail,
   GitPullRequest,
@@ -677,6 +679,20 @@ export function HqCockpitClient() {
           </div>
 
           <nav className="space-y-1">
+            <Link
+              href="/hq/projects"
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
+            >
+              <span className="flex items-center gap-2.5">
+                <FolderKanban className="w-4 h-4" />
+                <span>Projeler</span>
+              </span>
+              {typeof ov?.active_projects === "number" && ov.active_projects > 0 && (
+                <span className="text-[11px] tabular-nums px-2 py-0.5 rounded-full bg-white/[0.06] text-zinc-400">
+                  {ov.active_projects}
+                </span>
+              )}
+            </Link>
             {navItems.map((item) => {
               const active = activeView === item.id;
               return (
@@ -750,6 +766,21 @@ export function HqCockpitClient() {
                 </button>
               </div>
               <nav className="space-y-1">
+                <Link
+                  href="/hq/projects"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-white transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <FolderKanban className="w-4 h-4" />
+                    <span>Projeler</span>
+                  </span>
+                  {typeof ov?.active_projects === "number" && ov.active_projects > 0 && (
+                    <span className="text-xs tabular-nums text-zinc-400">
+                      {ov.active_projects}
+                    </span>
+                  )}
+                </Link>
                 {navItems.map((item) => {
                   const active = activeView === item.id;
                   return (
@@ -2326,6 +2357,21 @@ export function HqCockpitClient() {
             </div>
 
             <div className="space-y-1">
+              <Link
+                href="/hq/projects"
+                onClick={() => setMoreSheetOpen(false)}
+                className="w-full flex items-center justify-between px-4 min-h-[48px] rounded-2xl text-sm font-medium bg-[#0A84FF]/15 text-[#0A84FF] hover:bg-[#0A84FF]/20 transition"
+              >
+                <span className="flex items-center gap-3">
+                  <FolderKanban className="w-5 h-5" />
+                  <span>Projeler</span>
+                </span>
+                {typeof ov?.active_projects === "number" && ov.active_projects > 0 && (
+                  <span className="text-xs tabular-nums px-2.5 py-0.5 rounded-full bg-[#0A84FF]/20 text-[#0A84FF]">
+                    {ov.active_projects}
+                  </span>
+                )}
+              </Link>
               {moreSheetItems.map((item) => {
                 const active = activeView === item.id;
                 return (
