@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   LayoutGrid,
   Brain,
+  Clapperboard,
   FolderKanban,
   CheckSquare,
   Mail,
@@ -703,6 +704,15 @@ export function HqCockpitClient() {
               )}
             </Link>
             <Link
+              href="/hq/videos"
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
+            >
+              <span className="flex items-center gap-2.5">
+                <Clapperboard className="w-4 h-4 text-[#FF375F]" />
+                <span>Stüdyo</span>
+              </span>
+            </Link>
+            <Link
               href="/hq/projects"
               className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
             >
@@ -803,6 +813,16 @@ export function HqCockpitClient() {
                       {brainBadgeCount}
                     </span>
                   )}
+                </Link>
+                <Link
+                  href="/hq/videos"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-white transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Clapperboard className="w-4 h-4 text-[#FF375F]" />
+                    <span>Stüdyo</span>
+                  </span>
                 </Link>
                 <Link
                   href="/hq/projects"
@@ -2419,6 +2439,16 @@ export function HqCockpitClient() {
             </div>
 
             <div className="space-y-1">
+              <Link
+                href="/hq/videos"
+                onClick={() => setMoreSheetOpen(false)}
+                className="w-full flex items-center justify-between px-4 min-h-[48px] rounded-2xl text-sm font-medium bg-[#FF375F]/15 text-[#FF375F] hover:bg-[#FF375F]/20 transition"
+              >
+                <span className="flex items-center gap-3">
+                  <Clapperboard className="w-5 h-5" />
+                  <span>Video Stüdyosu</span>
+                </span>
+              </Link>
               <Link
                 href="/hq/projects"
                 onClick={() => setMoreSheetOpen(false)}

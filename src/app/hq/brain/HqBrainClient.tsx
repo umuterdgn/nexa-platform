@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Brain,
+  Clapperboard,
   Sparkles,
   Send,
   Mic,
@@ -1114,6 +1115,14 @@ export default function HqBrainClient() {
 
           <div className="flex items-center gap-2 shrink-0">
             <Link
+              href="/hq/videos"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-300 transition"
+            >
+              <Clapperboard className="w-3.5 h-3.5 text-[#FF375F]" />
+              <span>Stüdyo</span>
+            </Link>
+
+            <Link
               href="/hq/projects"
               className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#141417] hover:bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-300 transition"
             >
@@ -1476,7 +1485,7 @@ export default function HqBrainClient() {
 
       {/* MOBİL ALT NAVİGASYON BARI (< lg) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-xl bg-[#0A0A0C]/90 border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-3 px-2 pt-1 pb-1.5">
+        <div className="grid grid-cols-4 px-2 pt-1 pb-1.5">
           <Link
             href="/hq"
             className="flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl text-zinc-500 hover:text-zinc-200 transition"
@@ -1498,6 +1507,14 @@ export default function HqBrainClient() {
               )}
             </span>
             <span className="text-[10px] font-semibold leading-none">Brain</span>
+          </Link>
+
+          <Link
+            href="/hq/videos"
+            className="flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-xl text-zinc-500 hover:text-zinc-200 transition"
+          >
+            <Clapperboard className="w-5 h-5" />
+            <span className="text-[10px] font-medium leading-none">Stüdyo</span>
           </Link>
 
           <Link

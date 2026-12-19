@@ -21,12 +21,18 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const theme = ALLOWED_THEMES.includes(body?.theme) ? body.theme : "dark_tech";
     const lang = ALLOWED_LANGS.includes(body?.lang) ? body.lang : "tr";
+    const headline =
+      typeof body?.headline === "string" ? body.headline.trim() : "";
 
     const data = await hqVpsFetch<{ ok: boolean; video?: HqRenderedVideoResult }>(
       `/hq/projects/${encodeURIComponent(id)}/render-video`,
       {
         method: "POST",
-        body: JSON.stringify({ theme, lang }),
+        body: JSON.stringify({
+          theme,
+          lang,
+          ...(headline ? { headline } : {}),
+        }),
       },
     );
 

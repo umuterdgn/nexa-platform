@@ -296,11 +296,49 @@ export interface HqProjectDetailResponse {
   recent_leads: HqLead[];
 }
 
+export interface HqVideoTimelineScene {
+  type?: string | null;
+  badge?: string | null;
+  title?: string | null;
+  duration_sec?: number | null;
+  [key: string]: unknown;
+}
+
 export interface HqRenderedVideoResult {
+  id?: string | null;
   public_video_url?: string | null;
   duration_sec?: number | null;
   theme?: string | null;
   lang?: string | null;
+  timeline?: HqVideoTimelineScene[] | null;
+}
+
+export interface HqVideoItem {
+  id: string | number;
+  render_id?: string | null;
+  project_name: string;
+  format_type?: string | null;
+  theme?: string | null;
+  language?: string | null;
+  status?: string | null;
+  caption?: string | null;
+  video_url?: string | null;
+  duration_sec?: number | null;
+  timeline?: HqVideoTimelineScene[] | null;
+  created_at?: string | null;
+}
+
+export interface HqVideosResponse {
+  ok: boolean;
+  videos: HqVideoItem[];
+}
+
+export interface HqVideoReviseResponse {
+  ok: boolean;
+  previous_id?: string | null;
+  changes_summary?: string | string[] | null;
+  learned_rule?: string | null;
+  video?: HqRenderedVideoResult | null;
 }
 
 export interface HqBrainToolCall {
