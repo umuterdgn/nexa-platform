@@ -19,6 +19,9 @@ import {
   ArrowRight,
   Loader2,
   Clock,
+  Save,
+  Upload,
+  CheckCircle2,
 } from "lucide-react";
 import type { HqProject } from "@/types/hq";
 
@@ -79,6 +82,10 @@ export function HqProjectsClient() {
   const [refreshing, setRefreshing] = useState(false);
   const [syncingAll, setSyncingAll] = useState(false);
   const [syncingIds, setSyncingIds] = useState<Record<string, boolean>>({});
+  const [urlDrafts, setUrlDrafts] = useState<Record<string, string>>({});
+  const [savingUrlIds, setSavingUrlIds] = useState<Record<string, boolean>>({});
+  const [uploadingAssetIds, setUploadingAssetIds] = useState<Record<string, boolean>>({});
+  const [uploadedAssetNames, setUploadedAssetNames] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "archived">("all");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -103,7 +110,18 @@ export function HqProjectsClient() {
         if (!res.ok || !json.ok) {
           throw new Error(json.error || "Projeler yüklenemedi.");
         }
-        setProjects(Array.isArray(json.projects) ? json.projects : []);
+        const list = Array.isArray(json.projects) ? json.projects : [];
+        setProjects(list);
+        setUrlDrafts((prev) => {
+          const next = { ...prev };
+          for (const p of list as HqProject[]) {
+            const k = String(p.id);
+            if (next[k] === undefined) {
+              next[k] = p.app_url || "";
+            }
+          }
+          return next;
+        });
       } catch (err: any) {
         setError(err?.message || "Projeler alınırken bağlantı hatası oluştu.");
       } finally {
@@ -162,6 +180,91 @@ export function HqProjectsClient() {
       notify("err", err?.message || "Senkronizasyon başarısız.");
     } finally {
       setSyncingIds((p) => ({ ...p, [key]: false }));
+    }
+  };
+
+  const handleSaveAppUrl = async (project: HqProject) => {
+    const key = String(project.id);
+    if (savingUrlIds[key]) return;
+    const nextUrl = (urlDrafts[key] ?? project.app_url ?? "").trim();
+    setSavingUrlIds((p) => ({ ...p, [key]: true }));
+    try {
+      const res = await fetch(`/api/hq/projects/${encodeURIComponent(key)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app_url: nextUrl }),
+      });
+      if (res.status === 401) {
+        router.replace("/hq/login");
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Canlı URL güncellenemedi.");
+      }
+      setProjects((prev) =>
+        prev.map((p) =>
+          String(p.id) === key ? { ...p, app_url: nextUrl } : p,
+        ),
+      );
+      notify("ok", `"${project.name}" canlı URL kaydedildi.`);
+    } catch (err: any) {
+      notify("err", err?.message || "URL kaydedilemedi.");
+    } finally {
+      setSavingUrlIds((p) => ({ ...p, [key]: false }));
+    }
+  };
+
+  const handleUploadAsset = async (
+    project: HqProject,
+    file: File | undefined,
+  ) => {
+    if (!file) return;
+    const key = String(project.id);
+    if (uploadingAssetIds[key]) return;
+
+    setUploadingAssetIds((p) => ({ ...p, [key]: true }));
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = typeof reader.result === "string" ? reader.result : "";
+          const cleaned = result.replace(/^data:[^;]+;base64,/, "");
+          if (!cleaned) {
+            reject(new Error("Dosya base64 formatına çevrilemedi."));
+            return;
+          }
+          resolve(cleaned);
+        };
+        reader.onerror = () => reject(new Error("Dosya okunamadı."));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await fetch(
+        `/api/hq/projects/${encodeURIComponent(key)}/assets`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: file.name,
+            base64,
+          }),
+        },
+      );
+      if (res.status === 401) {
+        router.replace("/hq/login");
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Medya dosyası yüklenemedi.");
+      }
+      setUploadedAssetNames((prev) => ({ ...prev, [key]: file.name }));
+      notify("ok", `"${file.name}" dosyası "${project.name}" projesine yüklendi.`);
+    } catch (err: any) {
+      notify("err", err?.message || "Medya yükleme başarısız.");
+    } finally {
+      setUploadingAssetIds((p) => ({ ...p, [key]: false }));
     }
   };
 
@@ -419,6 +522,85 @@ export function HqProjectsClient() {
                           </a>
                         ) : (
                           <span className="text-zinc-600">Tanımlanmamış</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Hızlı Canlı URL Düzenleme & Medya (PNG/MP4) Yükleme */}
+                    <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#0A0A0C] p-3">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-medium text-zinc-400">
+                          Canlı URL (app_url)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="url"
+                            value={urlDrafts[String(project.id)] ?? project.app_url ?? ""}
+                            onChange={(e) =>
+                              setUrlDrafts((prev) => ({
+                                ...prev,
+                                [String(project.id)]: e.target.value,
+                              }))
+                            }
+                            placeholder="https://urun.nxa.com.tr"
+                            className="flex-1 min-w-0 rounded-lg border border-white/[0.08] bg-[#141417] px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:border-[#0A84FF] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={Boolean(savingUrlIds[String(project.id)])}
+                            onClick={() => handleSaveAppUrl(project)}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 border border-[#0A84FF]/30 px-2.5 py-1.5 text-[11px] font-medium text-[#0A84FF] transition disabled:opacity-40 cursor-pointer shrink-0"
+                          >
+                            {savingUrlIds[String(project.id)] ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Save className="w-3.5 h-3.5" />
+                            )}
+                            <span>Kaydet</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                        <label
+                          className={`inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#141417] hover:bg-zinc-800 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition cursor-pointer ${
+                            uploadingAssetIds[String(project.id)]
+                              ? "opacity-50 pointer-events-none"
+                              : ""
+                          }`}
+                        >
+                          {uploadingAssetIds[String(project.id)] ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0A84FF]" />
+                          ) : (
+                            <Upload className="w-3.5 h-3.5 text-[#0A84FF]" />
+                          )}
+                          <span>
+                            {uploadingAssetIds[String(project.id)]
+                              ? "Yükleniyor..."
+                              : "Ekran Görüntüsü / Video Yükle"}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,.mp4,image/png,image/jpeg,image/webp,video/mp4"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              handleUploadAsset(project, file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+
+                        {uploadedAssetNames[String(project.id)] && (
+                          <span
+                            className="inline-flex items-center gap-1 text-[10.5px] text-[#30D158] truncate max-w-[130px]"
+                            title={uploadedAssetNames[String(project.id)]}
+                          >
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span className="truncate">
+                              {uploadedAssetNames[String(project.id)]}
+                            </span>
+                          </span>
                         )}
                       </div>
                     </div>

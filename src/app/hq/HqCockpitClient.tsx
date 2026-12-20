@@ -47,6 +47,7 @@ import {
   HqFinanceMediaView,
   HqQuickCommandExtras,
 } from "./HqV25Panels";
+import { HqPushButton } from "./HqPushButton";
 import type {
   HqDashboardResponse,
   HqTask,
@@ -929,6 +930,9 @@ export function HqCockpitClient() {
                   Disk <strong className="text-zinc-200">{ov ? `%${ov.disk_used_pct}` : "—"}</strong>
                 </span>
               </div>
+
+              {/* Chrome PWA Web Push Bildirimleri */}
+              <HqPushButton onNotify={notify} />
 
               {/* 60 sn Oto-Yenile */}
               <button
