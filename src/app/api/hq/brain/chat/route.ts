@@ -3,6 +3,7 @@ import { verifyHqSession, hqVpsFetch } from "@/lib/hq-auth";
 import type { HqBrainChatResponse } from "@/types/hq";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const isAuthenticated = await verifyHqSession();
