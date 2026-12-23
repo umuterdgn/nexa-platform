@@ -122,7 +122,7 @@ export async function hqVpsFetch<T = any>(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 55000);
 
   try {
     const res = await fetch(`${baseUrl}${endpointPath}`, {

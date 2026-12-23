@@ -375,12 +375,28 @@ export default function HqVideosClient() {
 
       const json = (await res.json()) as {
         ok?: boolean;
+        queued?: boolean;
+        message?: string;
+        data?: { queued?: boolean; message?: string };
         video?: HqRenderedVideoResult | null;
         error?: string;
       };
 
-      if (!res.ok || !json.ok || !json.video?.public_video_url) {
+      if (!res.ok || !json.ok) {
         throw new Error(json.error || "Video üretilemedi.");
+      }
+
+      if (json.queued || json.data?.queued || !json.video?.public_video_url) {
+        const proj = projects.find((p) => String(p.id) === genProjectId);
+        setCreateOpen(false);
+        setGenHeadline("");
+        showToast(
+          "ok",
+          json.data?.message ||
+            json.message ||
+            (proj?.name || "Proje") + " videosu arka planda üretiliyor (~45 sn içinde kütüphaneye eklenecek).",
+        );
+        return;
       }
 
       const proj = projects.find((p) => String(p.id) === genProjectId);
