@@ -41,6 +41,8 @@ import {
   MoreHorizontal,
   ChevronDown,
   ChevronUp,
+  Phone,
+  MessageCircle,
 } from "lucide-react";
 import {
   HqAutomationsView,
@@ -93,6 +95,40 @@ function formatDateTr(iso?: string | null): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function parseLeadPhone(raw?: string | null): {
+  display: string;
+  isMobile: boolean;
+  waUrl?: string;
+  telUrl?: string;
+} | null {
+  if (!raw || !raw.trim()) return null;
+  const display = raw.trim();
+  const digits = display.replace(/[\s()\-+.]/g, "").replace(/\D/g, "");
+  if (!digits) return null;
+
+  if (digits.startsWith("05")) {
+    const waDigits = `90${digits.slice(1)}`;
+    return {
+      display,
+      isMobile: true,
+      waUrl: `https://wa.me/${waDigits}`,
+    };
+  }
+  if (digits.startsWith("905")) {
+    return {
+      display,
+      isMobile: true,
+      waUrl: `https://wa.me/${digits}`,
+    };
+  }
+
+  return {
+    display,
+    isMobile: false,
+    telUrl: `tel:${digits.startsWith("90") ? `+${digits}` : digits}`,
+  };
 }
 
 function getPriorityStyle(priority?: string): string {
@@ -1654,39 +1690,69 @@ export function HqCockpitClient() {
                           <table className="w-full text-left text-xs">
                             <thead className="border-b border-white/[0.08] bg-[#141417] text-zinc-400">
                               <tr>
-                                <th className="py-3.5 px-5 font-medium">Şirket / Kişi</th>
-                                <th className="py-3.5 px-5 font-medium">E-Posta</th>
-                                <th className="py-3.5 px-5 font-medium">Proje</th>
-                                <th className="py-3.5 px-5 font-medium">Kaynak</th>
-                                <th className="py-3.5 px-5 font-medium">Durum</th>
-                                <th className="py-3.5 px-5 font-medium">Tarih</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">Şirket / Kişi</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">E-Posta</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">Telefon / WhatsApp</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">Proje</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">Kaynak</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">Durum</th>
+                                <th className="py-3.5 px-5 font-medium whitespace-nowrap">Tarih</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-white/[0.06]">
-                              {(data?.leads || []).map((lead, idx) => (
-                                <tr key={String(lead.id ?? idx)} className="hover:bg-white/[0.02]">
-                                  <td className="py-3.5 px-5 font-medium text-white">
-                                    {lead.company_name || lead.name || lead.contact_name || "—"}
-                                  </td>
-                                  <td className="py-3.5 px-5 text-zinc-300">
-                                    {lead.email || lead.contact_email || "—"}
-                                  </td>
-                                  <td className="py-3.5 px-5 text-zinc-400">
-                                    {lead.project_name || "—"}
-                                  </td>
-                                  <td className="py-3.5 px-5 text-zinc-400">
-                                    {lead.source || "—"}
-                                  </td>
-                                  <td className="py-3.5 px-5">
-                                    <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 text-[11px] font-medium">
-                                      {lead.status || lead.stage || "Yeni"}
-                                    </span>
-                                  </td>
-                                  <td className="py-3.5 px-5 text-zinc-500 tabular-nums">
-                                    {formatDateTr(lead.created_at)}
-                                  </td>
-                                </tr>
-                              ))}
+                              {(data?.leads || []).map((lead, idx) => {
+                                const phoneInfo = parseLeadPhone(lead.phone || lead.contact_phone);
+                                return (
+                                  <tr key={String(lead.id ?? idx)} className="hover:bg-white/[0.02]">
+                                    <td className="py-3.5 px-5 font-medium text-white whitespace-nowrap">
+                                      {lead.company_name || lead.name || lead.contact_name || "—"}
+                                    </td>
+                                    <td className="py-3.5 px-5 text-zinc-300 whitespace-nowrap">
+                                      {lead.email || lead.contact_email || "—"}
+                                    </td>
+                                    <td className="py-3.5 px-5 whitespace-nowrap">
+                                      {!phoneInfo ? (
+                                        <span className="text-zinc-500">—</span>
+                                      ) : phoneInfo.isMobile && phoneInfo.waUrl ? (
+                                        <a
+                                          href={phoneInfo.waUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#30D158]/30 bg-[#30D158]/15 hover:bg-[#30D158]/25 px-2.5 py-1 text-[11px] font-medium text-[#30D158] transition tabular-nums whitespace-nowrap"
+                                        >
+                                          <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                                          <span>WhatsApp</span>
+                                          <span className="text-zinc-200/90 font-normal">
+                                            {phoneInfo.display}
+                                          </span>
+                                        </a>
+                                      ) : (
+                                        <a
+                                          href={phoneInfo.telUrl}
+                                          className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-[#0A84FF] transition tabular-nums whitespace-nowrap"
+                                        >
+                                          <Phone className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                                          <span>{phoneInfo.display}</span>
+                                        </a>
+                                      )}
+                                    </td>
+                                    <td className="py-3.5 px-5 text-zinc-400 whitespace-nowrap">
+                                      {lead.project_name || "—"}
+                                    </td>
+                                    <td className="py-3.5 px-5 text-zinc-400 whitespace-nowrap">
+                                      {lead.source || "—"}
+                                    </td>
+                                    <td className="py-3.5 px-5 whitespace-nowrap">
+                                      <span className="rounded-full bg-[#0A84FF]/15 text-[#0A84FF] px-2.5 py-0.5 text-[11px] font-medium">
+                                        {lead.status || lead.stage || "Yeni"}
+                                      </span>
+                                    </td>
+                                    <td className="py-3.5 px-5 text-zinc-500 tabular-nums whitespace-nowrap">
+                                      {formatDateTr(lead.created_at)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>

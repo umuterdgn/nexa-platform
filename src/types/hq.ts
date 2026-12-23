@@ -115,6 +115,8 @@ export interface HqLead {
   contact_name?: string;
   email?: string;
   contact_email?: string;
+  phone?: string | null;
+  contact_phone?: string | null;
   project_name?: string;
   source?: string;
   score?: number;
