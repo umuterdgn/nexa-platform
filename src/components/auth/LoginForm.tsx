@@ -5,8 +5,10 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthShell, AuthInput, AuthButton } from "./AuthShell";
+import { useLocale } from "@/components/providers/LocaleProvider";
 
 export function LoginForm() {
+  const { dict } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/profil";
@@ -33,12 +35,10 @@ export function LoginForm() {
 
     if (res?.error) {
       if (res.error === "EMAIL_NOT_VERIFIED") {
-        setError(
-          "E-posta adresiniz henüz doğrulanmamış. Lütfen gelen kutunuzu kontrol edin.",
-        );
+        setError(dict.auth.unverifiedError);
         return;
       }
-      setError("E-posta veya şifre hatalı.");
+      setError(dict.auth.invalidCreds);
       return;
     }
 
@@ -48,13 +48,13 @@ export function LoginForm() {
 
   return (
     <AuthShell
-      title="Giriş Yap"
-      subtitle="Nexa müşteri panelinize erişin."
+      title={dict.auth.loginTitle}
+      subtitle={dict.auth.loginSubtitle}
       footer={
         <>
-          Hesabınız yok mu?{" "}
-          <Link href="/auth/register" className="text-[#3B82F6] hover:underline">
-            Kayıt olun
+          {dict.auth.noAccount}{" "}
+          <Link href="/auth/register" className="text-blue-600 dark:text-blue-400 hover:underline">
+            {dict.auth.registerLink}
           </Link>
         </>
       }
@@ -81,7 +81,7 @@ export function LoginForm() {
           </p>
         )}
         <AuthInput
-          label="E-posta"
+          label={dict.auth.emailLabel}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -90,7 +90,7 @@ export function LoginForm() {
           autoComplete="email"
         />
         <AuthInput
-          label="Şifre"
+          label={dict.auth.passwordLabel}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -98,20 +98,20 @@ export function LoginForm() {
           required
           autoComplete="current-password"
         />
-        <div className="text-right">
+        <div className="text-end">
           <Link
             href="/auth/forgot-password"
-            className="text-xs text-[#3B82F6] hover:underline"
+            className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
           >
-            Şifremi unuttum
+            {dict.auth.forgotPassword}
           </Link>
         </div>
         {error && (
-          <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">
+          <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-500 dark:text-red-400">
             {error}
           </p>
         )}
-        <AuthButton loading={loading}>Panele Giriş</AuthButton>
+        <AuthButton loading={loading}>{dict.auth.submitBtn}</AuthButton>
       </form>
     </AuthShell>
   );

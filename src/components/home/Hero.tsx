@@ -9,60 +9,18 @@ import { useLocale } from "@/components/providers/LocaleProvider";
 export function Hero() {
   const { dict } = useLocale();
   return (
-    <section className="relative min-h-[92vh] flex items-center justify-center overflow-hidden pt-16 pb-20 sm:pt-24 sm:pb-28 bg-slate-950">
-      {/* Dynamic Animated Ambient Background (Koyu Mavi Gradient + Elektrik Mavisi Orblar + Cyber Grid) */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        {/* Subtle Cyber Grid */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_40%,#000_70%,transparent_100%)]" />
-
-        {/* Elektrik Mavisi (Cyan) Hareketli Orb */}
-        <motion.div
-          animate={{
-            x: [0, 40, -30, 0],
-            y: [0, -50, 20, 0],
-            scale: [1, 1.15, 0.95, 1],
-          }}
-          transition={{
-            duration: 18,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-          className="absolute -top-[10%] left-[15%] h-[520px] w-[520px] rounded-full bg-cyan-500/15 blur-[130px]"
-        />
-
-        {/* Koyu Kobalt Mavi Hareketli Orb */}
-        <motion.div
-          animate={{
-            x: [0, -50, 40, 0],
-            y: [0, 40, -30, 0],
-            scale: [1, 1.2, 0.9, 1],
-          }}
-          transition={{
-            duration: 22,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-          className="absolute top-[20%] right-[10%] h-[550px] w-[550px] rounded-full bg-blue-600/15 blur-[140px]"
-        />
-
-        {/* Merkez Odaklı Derin Radyal Gradient */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[650px] w-[850px] bg-gradient-to-b from-cyan-500/10 via-blue-700/5 to-transparent blur-[160px]" />
-      </div>
-
+    <section className="relative min-h-[82vh] flex items-center justify-center overflow-hidden pt-16 pb-16 sm:pt-24 sm:pb-24 bg-cyber-mesh">
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 w-full">
         <div className="mx-auto max-w-4xl text-center">
           {/* Mühendislik & Güven Rozeti */}
           <motion.div
-            initial={{ opacity: 0, y: -16 }}
+            initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="inline-flex items-center gap-2.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-4 py-1.5 backdrop-blur-md shadow-[0_0_20px_rgba(6,182,212,0.2)]"
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-4 py-1.5 backdrop-blur-md"
           >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400" />
-            </span>
-            <span className="text-xs font-semibold tracking-wide text-cyan-300 uppercase font-mono">
+            <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-cyan-400" />
+            <span className="text-xs font-semibold tracking-wide text-blue-700 dark:text-cyan-300 uppercase font-mono">
               {dict.hero.badge}
             </span>
           </motion.div>

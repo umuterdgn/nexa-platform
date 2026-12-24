@@ -11,7 +11,12 @@ import {
   getEffectivePrice,
 } from "@/lib/product-pricing";
 import type { BillingCycle } from "@/types/product";
-import crypto from "crypto";
+import {
+  createPaytrToken,
+  getPaytrConfig,
+  makePaytrMerchantOid,
+  sanitizePaytrIp,
+} from "@/lib/paytr";
 
 export async function POST(req: Request) {
   try {
@@ -37,12 +42,25 @@ export async function POST(req: Request) {
     const activePrice = getEffectivePrice(product, billingCycle);
     const payment_amount = Math.round(activePrice * 100);
 
-    const merchant_id = process.env.PAYTR_MERCHANT_ID!;
-    const merchant_key = process.env.PAYTR_MERCHANT_KEY!;
-    const merchant_salt = process.env.PAYTR_MERCHANT_SALT!;
+    const { merchantId: merchant_id, merchantKey: merchant_key, merchantSalt: merchant_salt, testMode: test_mode, isConfigured } =
+      getPaytrConfig();
 
-    const merchant_oid = `NEXA${Date.now()}${Math.floor(Math.random() * 1000)}`;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://nxa.com.tr";
+    if (!isConfigured) {
+      return NextResponse.json(
+        {
+          error:
+            "PayTR mağaza anahtarları (PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY, PAYTR_MERCHANT_SALT) sunucuda tanımlı değil.",
+        },
+        { status: 503 },
+      );
+    }
+
+    const merchant_oid = makePaytrMerchantOid("NEXA");
+    const appUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXTAUTH_URL ||
+      "https://nxa.com.tr"
+    ).replace(/\/$/, "");
     const merchant_ok_url = `${appUrl}/profil?odeme=basarili`;
     const merchant_fail_url = `${appUrl}/checkout/${productId}?hata=odeme_basarisiz`;
 
@@ -50,26 +68,20 @@ export async function POST(req: Request) {
     const user_address = "İskenderun, Hatay, Türkiye";
     const user_phone = "05555555555";
 
-    const headersList = req.headers;
-    const user_ip =
-      headersList.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
+    const user_ip = sanitizePaytrIp(req.headers);
 
     const user_basket = Buffer.from(
-      JSON.stringify([[product.title, activePrice.toString(), 1]]),
+      JSON.stringify([[product.title, activePrice.toFixed(2), 1]]),
     ).toString("base64");
 
     const timeout_limit = "30";
-    const debug_on = "1";
-    const test_mode = "1";
+    const debug_on = test_mode;
     const no_installment = "0";
     const max_installment = "12";
     const currency = "TL";
 
     const hash_str = `${merchant_id}${user_ip}${merchant_oid}${session.user.email}${payment_amount}${user_basket}${no_installment}${max_installment}${currency}${test_mode}`;
-    const paytr_token = crypto
-      .createHmac("sha256", merchant_key)
-      .update(hash_str + merchant_salt)
-      .digest("base64");
+    const paytr_token = createPaytrToken(hash_str, merchant_key, merchant_salt);
 
     const durationDays = getDurationDaysForCycle(product, billingCycle);
     const endDate = new Date();

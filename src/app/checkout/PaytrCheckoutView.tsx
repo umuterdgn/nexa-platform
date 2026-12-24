@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
+import { useLocale } from "@/components/providers/LocaleProvider";
 
 interface Props {
   orderNumber: string;
@@ -29,6 +30,7 @@ interface Props {
   companyName: string;
   initialStatus: string;
   paytrToken: string;
+  paytrError?: string;
   ssoUrl?: string;
   isUserVerified?: boolean;
 }
@@ -46,13 +48,16 @@ export function PaytrCheckoutView({
   companyName,
   initialStatus,
   paytrToken,
+  paytrError,
   ssoUrl = "https://nxa.com.tr/profil",
   isUserVerified = true,
 }: Props) {
+  const { dict } = useLocale();
   const [status, setStatus] = useState<string>(initialStatus);
   const [isSimulating, setIsSimulating] = useState(false);
   const [simulateSuccess, setSimulateSuccess] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(paytrError || null);
+  const isLiveToken = Boolean(paytrToken && !paytrToken.startsWith("paytr_token_mock_"));
 
   // PayTR iFrame Resizer Scriptini Yükle
   useEffect(() => {
@@ -179,7 +184,7 @@ export function PaytrCheckoutView({
         <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-7 backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-slate-800/80 pb-4 mb-4">
             <span className="text-xs font-mono font-semibold uppercase tracking-wider text-cyan-400">
-              Sipariş Özeti
+              {dict.checkout.orderSummary}
             </span>
             <span className="text-xs font-mono text-slate-400">{orderNumber}</span>
           </div>
@@ -203,15 +208,15 @@ export function PaytrCheckoutView({
               <span className="text-cyan-300">{customerEmail}</span>
             </div>
             <div className="border-t border-slate-800/80 pt-2.5 flex justify-between text-slate-300">
-              <span>Ara Toplam:</span>
+              <span>{dict.checkout.subtotal}:</span>
               <span>{(totalAmount / 1.2).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} {currency}</span>
             </div>
             <div className="flex justify-between text-slate-400">
-              <span>%20 KDV:</span>
+              <span>{dict.checkout.vat}:</span>
               <span>{(totalAmount - totalAmount / 1.2).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} {currency}</span>
             </div>
             <div className="border-t border-slate-800/80 pt-2.5 flex justify-between text-sm font-bold text-white">
-              <span>Ödenecek Tutar:</span>
+              <span>{dict.checkout.totalToPay}:</span>
               <span className="text-emerald-400 font-mono text-base">
                 {totalAmount.toLocaleString("tr-TR")} {currency}
               </span>
@@ -222,15 +227,15 @@ export function PaytrCheckoutView({
           <div className="mt-6 space-y-3 pt-5 border-t border-slate-800/80 text-xs text-slate-400">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
-              <span>256-bit SSL & BDDK Lisanslı PayTR 3D Secure Koruması</span>
+              <span>{dict.checkout.sslNote}</span>
             </div>
             <div className="flex items-center gap-2">
               <Lock className="h-4 w-4 text-cyan-400 shrink-0" />
-              <span>Kart bilgileriniz Nexa sunucularında asla saklanmaz</span>
+              <span>{dict.checkout.noCardStored}</span>
             </div>
             <div className="flex items-center gap-2">
               <Zap className="h-4 w-4 text-blue-400 shrink-0" />
-              <span>Ödeme anında otomatik tenant aktivasyonu ve e-Arşiv fatura</span>
+              <span>{dict.checkout.instantActivation}</span>
             </div>
           </div>
         </div>
@@ -246,17 +251,30 @@ export function PaytrCheckoutView({
                 <CreditCard className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white">PayTR 3D Secure Ödeme Ekranı</h4>
-                <p className="text-[11px] text-slate-400 font-mono">Tüm Kredi / Banka Kartları & Taksit</p>
+                <h4 className="text-sm font-bold text-white">{dict.checkout.paytrTitle}</h4>
+                <p className="text-[11px] text-slate-400 font-mono">{dict.checkout.paytrSubtitle}</p>
               </div>
             </div>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-emerald-400">
-              Canlı Ağ
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[10px] font-mono font-semibold ${
+                isLiveToken
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-400"
+              }`}
+            >
+              {isLiveToken ? dict.checkout.liveMode : dict.checkout.testMode}
             </span>
           </div>
 
+          {errorMessage && (
+            <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300 flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
           {/* Eğer PayTR Token gerçek bir token ise doğrudan resmi iframe'i render et */}
-          {paytrToken && !paytrToken.startsWith("paytr_token_mock_") ? (
+          {isLiveToken ? (
             <div className="overflow-hidden rounded-2xl bg-white p-2 shadow-inner">
               <iframe
                 src={`https://www.paytr.com/odeme/guvenli/${paytrToken}`}

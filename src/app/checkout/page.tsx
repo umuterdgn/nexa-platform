@@ -1,11 +1,13 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { connectMongoDB } from "@/lib/mongodb";
+import { CheckoutOrder } from "@/models/CheckoutOrder";
 import { getProductBySlug } from "@/lib/services/product-service";
+import { makePaytrMerchantOid } from "@/lib/paytr";
 import { PaytrCheckoutView } from "./PaytrCheckoutView";
-import { Sparkles, ArrowLeft } from "lucide-react";
+import { ShieldCheck, ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -17,36 +19,69 @@ export const metadata: Metadata = {
 
 interface Props {
   searchParams: Promise<{
+    order?: string;
     orderNumber?: string;
     product?: string;
     plan?: string;
+    amount?: string;
     total?: string;
     token?: string;
+    paytrError?: string;
+    odeme?: string;
   }>;
 }
 
 export default async function CheckoutPage({ searchParams }: Props) {
-  const { orderNumber, product: productSlug, plan: planTier, token } = await searchParams;
+  const {
+    order,
+    orderNumber,
+    product: productSlug,
+    plan: planTier,
+    amount,
+    total,
+    token,
+    paytrError,
+    odeme,
+  } = await searchParams;
 
-  let orderData: any = null;
+  const lookupOrderNumber = (order || orderNumber || "").trim();
 
-  // 1. Prisma'dan Mevcut Siparişi Getir (Eğer orderNumber varsa)
-  if (orderNumber) {
+  let mongoOrder: any = null;
+  let prismaOrder: any = null;
+
+  // 1. Önce MongoDB CheckoutOrder koleksiyonundan siparişi getir (Single Source of Truth)
+  if (lookupOrderNumber) {
     try {
-      orderData = await (prisma as any).order?.findUnique({
-        where: { orderNumber },
-        include: {
-          product: true,
-          plan: true,
-        },
-      });
+      await connectMongoDB();
+      mongoOrder = await CheckoutOrder.findOne({
+        orderNumber: lookupOrderNumber,
+      }).lean();
     } catch (err) {
-      console.warn("[Checkout Page] Prisma sipariş arama uyarısı:", err);
+      console.warn("[Checkout Page] MongoDB sipariş arama uyarısı:", err);
+    }
+
+    // 2. Geriye dönük uyumluluk için Prisma'dan da kontrol et
+    if (!mongoOrder) {
+      try {
+        prismaOrder = await (prisma as any).order?.findUnique({
+          where: { orderNumber: lookupOrderNumber },
+          include: { product: true, plan: true },
+        });
+      } catch (err) {
+        console.warn("[Checkout Page] Prisma sipariş arama uyarısı:", err);
+      }
     }
   }
 
-  // 2. Ürün ve Plan Detaylarını Çözümle
-  const slug = orderData?.product?.slug || productSlug || "nexa-custom";
+  const orderData = mongoOrder || prismaOrder;
+
+  // 3. Ürün ve Plan Detaylarını Çözümle
+  const slug =
+    mongoOrder?.productSlug ||
+    prismaOrder?.product?.slug ||
+    productSlug ||
+    "nexa-custom";
+
   const product = await getProductBySlug(slug);
 
   const fallbackProduct = product || {
@@ -67,68 +102,75 @@ export default async function CheckoutPage({ searchParams }: Props) {
     ],
   };
 
-  const selectedTier = orderData?.plan?.tier || planTier || "PRO";
+  const selectedTier =
+    mongoOrder?.planTier || prismaOrder?.plan?.tier || planTier || "PRO";
   const activePlan =
     fallbackProduct.plans.find((p) => p.tier === selectedTier) ||
     fallbackProduct.plans[0];
 
   const effectiveOrderNumber =
     orderData?.orderNumber ||
-    orderNumber ||
-    `NXA-ORD-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+    lookupOrderNumber ||
+    makePaytrMerchantOid("NXAORD");
 
-  const totalAmount = orderData
+  const parsedQueryAmount = Number(amount || total || 0);
+  const totalAmount = orderData?.totalAmount
     ? Number(orderData.totalAmount)
-    : activePlan.yearlyPrice * 12 * 1.2; // KDV dahil yıllık peşin
+    : parsedQueryAmount > 0
+      ? parsedQueryAmount
+      : Math.round(activePlan.yearlyPrice * 12 * 1.2);
 
   const paytrToken =
-    token ||
-    `paytr_token_mock_${effectiveOrderNumber}_${Date.now()}`;
+    token || `paytr_token_mock_${effectiveOrderNumber}_${Date.now()}`;
 
   const ssoUrl =
-    orderData?.product?.ssoUrl ||
+    prismaOrder?.product?.ssoUrl ||
     fallbackProduct.ssoUrl ||
-    "https://nxa.com.tr/profil";
+    `/sso?slug=${encodeURIComponent(slug)}`;
+
+  const resolvedError =
+    paytrError ||
+    (odeme === "basarisiz"
+      ? "Ödeme işlemi banka veya PayTR tarafından tamamlanamadı. Lütfen kart bilgilerinizi kontrol edip tekrar deneyin."
+      : undefined);
 
   return (
-    <div className="relative min-h-screen bg-slate-950 text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200 pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-      {/* Background Ambient Glow */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 h-[500px] w-[800px] rounded-full bg-cyan-600/10 blur-[140px]" />
-        <div className="absolute top-1/2 right-10 h-[400px] w-[500px] rounded-full bg-blue-600/10 blur-[130px]" />
-      </div>
-
+    <div className="relative min-h-screen bg-slate-50 dark:bg-[#060913] text-slate-900 dark:text-slate-100 pt-24 pb-24 px-4 sm:px-6 lg:px-8">
       <div className="relative mx-auto max-w-6xl">
         {/* Breadcrumb / Back Link */}
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
           <Link
             href={`/urunler/${slug}`}
-            className="inline-flex items-center gap-2 text-xs font-mono text-slate-400 hover:text-cyan-300 transition"
+            className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-cyan-400 transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Ürün Sayfasına Geri Dön</span>
           </Link>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-mono font-medium text-cyan-400">
-            <Sparkles className="h-3 w-3" />
-            PayTR 3D Secure Doğrulama
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-700 dark:text-cyan-400">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            PayTR 3D Secure Ödeme
           </span>
         </div>
 
-        {/* PayTR Checkout Görünümü */}
         <PaytrCheckoutView
           orderNumber={effectiveOrderNumber}
           productSlug={slug}
-          productTitle={orderData?.product?.title || fallbackProduct.title}
-          planName={orderData?.plan?.name || activePlan.name}
+          productTitle={
+            mongoOrder?.productTitle ||
+            prismaOrder?.product?.title ||
+            fallbackProduct.title
+          }
+          planName={prismaOrder?.plan?.name || activePlan.name}
           billingCycle={orderData?.billingCycle || "YEARLY"}
           totalAmount={Math.round(totalAmount)}
-          currency="TRY"
+          currency={orderData?.currency || "TRY"}
           customerName={orderData?.customerName || "Nexa Müşterisi"}
           customerEmail={orderData?.customerEmail || "yonetici@kurumunuz.com"}
           companyName={orderData?.companyName || "Kurumsal Firma"}
           initialStatus={orderData?.status || "PENDING"}
           paytrToken={paytrToken}
+          paytrError={resolvedError}
           ssoUrl={ssoUrl}
           isUserVerified={true}
         />

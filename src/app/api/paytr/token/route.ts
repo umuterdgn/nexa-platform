@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getProductBySlug } from "@/lib/services/product-service";
-import { buildUserBasket, createPaytrToken } from "@/lib/paytr";
+import {
+  buildUserBasket,
+  createPaytrToken,
+  getPaytrConfig,
+  makePaytrMerchantOid,
+  sanitizePaytrIp,
+} from "@/lib/paytr";
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
@@ -10,14 +16,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Oturum gerekli." }, { status: 401 });
   }
 
-  const merchantId = process.env.PAYTR_MERCHANT_ID;
-  const merchantKey = process.env.PAYTR_MERCHANT_KEY;
-  const merchantSalt = process.env.PAYTR_MERCHANT_SALT;
+  const { merchantId, merchantKey, merchantSalt, testMode, isConfigured } =
+    getPaytrConfig();
 
-  if (!merchantId || !merchantKey || !merchantSalt) {
+  if (!isConfigured) {
     return NextResponse.json(
-      { error: "PayTR yapılandırması eksik." },
-      { status: 500 }
+      {
+        error:
+          "PayTR yapılandırması eksik (PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY, PAYTR_MERCHANT_SALT).",
+      },
+      { status: 503 }
     );
   }
 
@@ -33,18 +41,14 @@ export async function POST(req: Request) {
   const totalTl = basePrice + kdv;
   const paymentAmount = String(totalTl * 100); // kuruş
 
-  const userIp =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "127.0.0.1";
+  const userIp = sanitizePaytrIp(req.headers);
 
-  const merchantOid = `NEXA${Date.now()}`;
+  const merchantOid = makePaytrMerchantOid("NEXA");
   const email = session.user.email;
   const userBasket = buildUserBasket(product.title, totalTl);
   const noInstallment = "0";
   const maxInstallment = "0";
   const currency = "TL";
-  const testMode = process.env.PAYTR_TEST_MODE ?? "1";
 
   const hashStr =
     merchantId +

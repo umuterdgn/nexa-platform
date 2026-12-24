@@ -6,7 +6,13 @@ import { connectMongoDB } from "@/lib/mongodb";
 import { CheckoutOrder } from "@/models/CheckoutOrder";
 import { getProductBySlug } from "@/lib/services/product-service";
 import { getAddonsForProduct } from "@/lib/services/entitlement-service";
-import { createPaytrToken, buildUserBasket } from "@/lib/paytr";
+import {
+  createPaytrToken,
+  buildUserBasket,
+  makePaytrMerchantOid,
+  sanitizePaytrIp,
+  getPaytrConfig,
+} from "@/lib/paytr";
 import type { CheckoutResponse } from "@/types/saas";
 
 export const dynamic = "force-dynamic";
@@ -186,9 +192,7 @@ export async function POST(req: Request) {
     const taxAmount = Math.round(subtotal * 0.2 * 100) / 100;
     const grandTotal = Math.round((subtotal + taxAmount) * 100) / 100;
 
-    const orderNumber = `NXA-ORD-${new Date().getFullYear()}-${Math.floor(
-      100000 + Math.random() * 900000,
-    )}`;
+    const orderNumber = makePaytrMerchantOid("NXAORD");
 
     const resolvedTenantId =
       String(incomingTenantId || "").trim() ||
@@ -271,11 +275,10 @@ export async function POST(req: Request) {
     }
 
     // 3. PayTR API İframe Token Üretimi
-    const merchantId = process.env.PAYTR_MERCHANT_ID || "TEST_MERCHANT_ID";
-    const merchantKey = process.env.PAYTR_MERCHANT_KEY || "TEST_MERCHANT_KEY";
-    const merchantSalt = process.env.PAYTR_MERCHANT_SALT || "TEST_MERCHANT_SALT";
+    const { merchantId, merchantKey, merchantSalt, testMode, isConfigured } =
+      getPaytrConfig();
 
-    const userIp = req.headers.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
+    const userIp = sanitizePaytrIp(req.headers);
     const paymentAmountKurus = Math.round(grandTotal * 100);
 
     const basketTitle = isAddonOnly
@@ -285,17 +288,13 @@ export async function POST(req: Request) {
     const userBasket = buildUserBasket(basketTitle, grandTotal);
 
     let paytrToken = `paytr_token_mock_${orderNumber}_${Date.now()}`;
+    let paytrError: string | undefined;
 
-    if (
-      merchantId !== "TEST_MERCHANT_ID" &&
-      merchantKey !== "TEST_MERCHANT_KEY" &&
-      merchantSalt !== "TEST_MERCHANT_SALT"
-    ) {
+    if (isConfigured) {
       try {
         const noInstallment = "0";
         const maxInstallment = "0";
         const currency = "TL";
-        const testMode = process.env.PAYTR_TEST_MODE || "1";
 
         const hashStr =
           merchantId +
@@ -310,7 +309,11 @@ export async function POST(req: Request) {
           testMode;
 
         const tokenSignature = createPaytrToken(hashStr, merchantKey, merchantSalt);
-        const baseUrl = process.env.NEXTAUTH_URL || "https://nxa.com.tr";
+        const baseUrl = (
+          process.env.NEXTAUTH_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          "https://nxa.com.tr"
+        ).replace(/\/$/, "");
 
         const formBody = new URLSearchParams({
           merchant_id: merchantId,
@@ -326,8 +329,8 @@ export async function POST(req: Request) {
           max_installment: maxInstallment,
           currency,
           user_name: fullName,
-          user_address: companyName,
-          user_phone: customer?.phone || "05555555555",
+          user_address: companyName || "İskenderun, Hatay, Türkiye",
+          user_phone: String(customer?.phone || "05555555555").replace(/\D/g, "") || "05555555555",
           merchant_ok_url: `${baseUrl}/profil?odeme=basarili&order=${orderNumber}`,
           merchant_fail_url: `${baseUrl}/checkout?order=${orderNumber}&odeme=basarisiz`,
           timeout_limit: "30",
@@ -342,15 +345,23 @@ export async function POST(req: Request) {
         const paytrJson = await paytrRes.json();
         if (paytrJson.status === "success" && paytrJson.token) {
           paytrToken = paytrJson.token;
+        } else {
+          paytrError = String(paytrJson.reason || "PayTR token reddedildi.");
+          console.error("[Checkout API] PayTR get-token reddedildi:", paytrError);
         }
-      } catch (paytrErr) {
-        console.warn("[Checkout API] PayTR token uyarısı:", paytrErr);
+      } catch (paytrErr: any) {
+        paytrError = paytrErr?.message || "PayTR sunucusuna ulaşılamadı.";
+        console.error("[Checkout API] PayTR token hatası:", paytrErr);
       }
+    } else {
+      paytrError = "PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY veya PAYTR_MERCHANT_SALT .env içinde tanımlı değil.";
     }
 
     const checkoutUrl = `/checkout?order=${encodeURIComponent(orderNumber)}&token=${encodeURIComponent(
       paytrToken,
-    )}&amount=${encodeURIComponent(String(grandTotal))}&product=${encodeURIComponent(product.slug)}`;
+    )}&amount=${encodeURIComponent(String(grandTotal))}&product=${encodeURIComponent(product.slug)}${
+      paytrError ? `&paytrError=${encodeURIComponent(paytrError)}` : ""
+    }`;
 
     const response: CheckoutResponse = {
       success: true,

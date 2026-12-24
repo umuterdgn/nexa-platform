@@ -62,6 +62,45 @@ export interface NexaDictionary {
     breadcrumbHome: string;
     breadcrumbServices: string;
   };
+  cta: {
+    pill: string;
+    titleStart: string;
+    titleHighlight: string;
+    subtitle: string;
+    primaryBtn: string;
+    secondaryBtn: string;
+    card1Title: string;
+    card1Desc: string;
+    card2Title: string;
+    card2Desc: string;
+    card3Title: string;
+    card3Desc: string;
+  };
+  auth: {
+    loginTitle: string;
+    loginSubtitle: string;
+    emailLabel: string;
+    passwordLabel: string;
+    forgotPassword: string;
+    submitBtn: string;
+    noAccount: string;
+    registerLink: string;
+    invalidCreds: string;
+    unverifiedError: string;
+  };
+  checkout: {
+    orderSummary: string;
+    subtotal: string;
+    vat: string;
+    totalToPay: string;
+    paytrTitle: string;
+    paytrSubtitle: string;
+    liveMode: string;
+    testMode: string;
+    sslNote: string;
+    noCardStored: string;
+    instantActivation: string;
+  };
 }
 
 export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
@@ -129,6 +168,46 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       breadcrumbHome: "Ana Sayfa",
       breadcrumbServices: "Hizmetler",
     },
+    cta: {
+      pill: "48 SAAT İÇİNDE MİMARİ VE YOL HARİTASI",
+      titleStart: "İşletmenizin Dijital Altyapısını",
+      titleHighlight: "Bugün Birlikte Kuralım",
+      subtitle:
+        "48 saat içinde projenizin teknik mimarisini, offline-first veya SAP/Logo entegrasyon fizibilitesini hazırlayalım.",
+      primaryBtn: "Strateji Toplantısı Planla",
+      secondaryBtn: "Projenizi Planlayalım (48 Saat)",
+      card1Title: "48 Saat Mimari Rapor",
+      card1Desc: "Kapsamlı teknik analiz ve net yol haritası",
+      card2Title: "%100 Kod & IP Devri",
+      card2Desc: "Lisans kilidi yok, tüm mülkiyet sizin",
+      card3Title: "SLA & Kurumsal Güvence",
+      card3Desc: "%99.99 çalışma ve 7/24 teknik destek",
+    },
+    auth: {
+      loginTitle: "Giriş Yap",
+      loginSubtitle: "Nexa müşteri panelinize erişin.",
+      emailLabel: "E-posta",
+      passwordLabel: "Şifre",
+      forgotPassword: "Şifremi unuttum",
+      submitBtn: "Panele Giriş",
+      noAccount: "Hesabınız yok mu?",
+      registerLink: "Kayıt olun",
+      invalidCreds: "E-posta veya şifre hatalı.",
+      unverifiedError: "E-posta adresiniz henüz doğrulanmamış. Lütfen gelen kutunuzu kontrol edin.",
+    },
+    checkout: {
+      orderSummary: "Sipariş Özeti",
+      subtotal: "Ara Toplam",
+      vat: "%20 KDV",
+      totalToPay: "Ödenecek Tutar",
+      paytrTitle: "PayTR 3D Secure Ödeme Ekranı",
+      paytrSubtitle: "Tüm Kredi / Banka Kartları & Taksit",
+      liveMode: "Canlı PayTR",
+      testMode: "Test / Kurulum Modu",
+      sslNote: "256-bit SSL & BDDK Lisanslı PayTR 3D Secure Koruması",
+      noCardStored: "Kart bilgileriniz Nexa sunucularında asla saklanmaz",
+      instantActivation: "Ödeme anında otomatik lisans ve SSO aktivasyonu",
+    },
   },
   en: {
     langName: "English",
@@ -193,6 +272,46 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       viewProductCta: "Explore Related Nexa Product",
       breadcrumbHome: "Home",
       breadcrumbServices: "Services",
+    },
+    cta: {
+      pill: "ARCHITECTURE & ROADMAP WITHIN 48 HOURS",
+      titleStart: "Let's Build Your Digital Infrastructure",
+      titleHighlight: "Together Today",
+      subtitle:
+        "Receive a full technical architecture blueprint, offline-first or SAP/ERP integration feasibility within 48 hours.",
+      primaryBtn: "Schedule Strategy Call",
+      secondaryBtn: "Plan Your Project (48h)",
+      card1Title: "48h Architecture Blueprint",
+      card1Desc: "Detailed technical scope and clear milestones",
+      card2Title: "100% Source Code & IP",
+      card2Desc: "Zero vendor lock-in, full code ownership",
+      card3Title: "Enterprise SLA Guarantee",
+      card3Desc: "99.99% uptime and dedicated support",
+    },
+    auth: {
+      loginTitle: "Sign In",
+      loginSubtitle: "Access your Nexa client portal.",
+      emailLabel: "Email",
+      passwordLabel: "Password",
+      forgotPassword: "Forgot password",
+      submitBtn: "Sign In to Portal",
+      noAccount: "Don't have an account?",
+      registerLink: "Create account",
+      invalidCreds: "Invalid email or password.",
+      unverifiedError: "Your email is not verified yet. Please check your inbox.",
+    },
+    checkout: {
+      orderSummary: "Order Summary",
+      subtotal: "Subtotal",
+      vat: "20% VAT",
+      totalToPay: "Total Due",
+      paytrTitle: "PayTR 3D Secure Checkout",
+      paytrSubtitle: "All Credit / Debit Cards & Installments",
+      liveMode: "Live PayTR",
+      testMode: "Test / Setup Mode",
+      sslNote: "256-bit SSL & Licensed PayTR 3D Secure Protection",
+      noCardStored: "Your card details are never stored on Nexa servers",
+      instantActivation: "Instant license and SSO activation upon payment",
     },
   },
   ar: {
@@ -259,6 +378,46 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       breadcrumbHome: "الرئيسية",
       breadcrumbServices: "الخدمات",
     },
+    cta: {
+      pill: "خطة المعمارية التقنية خلال 48 ساعة",
+      titleStart: "لنبنِ البنية الرقمية لشركتك",
+      titleHighlight: "معاً اليوم",
+      subtitle:
+        "نجهز خلال 48 ساعة المخطط التقني لمشروعك ودراسة الربط مع أنظمة ERP و POS والعمل بدون إنترنت.",
+      primaryBtn: "احجز اجتماعاً استراتيجياً",
+      secondaryBtn: "خطط لمشروعك (48 ساعة)",
+      card1Title: "تقرير تقني خلال 48 ساعة",
+      card1Desc: "تحليل هندسي شامل وخارطة طريق واضحة",
+      card2Title: "ملكية %100 للكود المصدري",
+      card2Desc: "بدون قيود ترخيص، جميع الحقوق لشركتك",
+      card3Title: "ضمان SLA ودعم فني",
+      card3Desc: "جاهزية %99.99 ودعم فني مستمر",
+    },
+    auth: {
+      loginTitle: "تسجيل الدخول",
+      loginSubtitle: "ادخل إلى بوابة عملاء Nexa.",
+      emailLabel: "البريد الإلكتروني",
+      passwordLabel: "كلمة المرور",
+      forgotPassword: "نسيت كلمة المرور",
+      submitBtn: "دخول إلى البوابة",
+      noAccount: "ليس لديك حساب؟",
+      registerLink: "إنشاء حساب جديد",
+      invalidCreds: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      unverifiedError: "لم يتم تأكيد بريدك الإلكتروني بعد. يرجى التحقق من صندوق الوارد.",
+    },
+    checkout: {
+      orderSummary: "ملخص الطلب",
+      subtotal: "المجموع الفرعي",
+      vat: "ضريبة القيمة المضافة %20",
+      totalToPay: "المبلغ المستحق",
+      paytrTitle: "الدفع الآمن PayTR 3D Secure",
+      paytrSubtitle: "جميع بطاقات الائتمان والخصم والتقسيط",
+      liveMode: "PayTR مباشر",
+      testMode: "وضع الاختبار / الإعداد",
+      sslNote: "حماية 256-bit SSL و PayTR 3D Secure المرخصة",
+      noCardStored: "لا يتم حفظ بيانات بطاقتك أبداً على خوادم Nexa",
+      instantActivation: "تفعيل فوري للترخيص والدخول الموحد SSO بعد الدفع",
+    },
   },
   de: {
     langName: "Deutsch",
@@ -323,6 +482,46 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       viewProductCta: "Passendes Nexa-Produkt ansehen",
       breadcrumbHome: "Startseite",
       breadcrumbServices: "Leistungen",
+    },
+    cta: {
+      pill: "ARCHITEKTUR & ROADMAP IN 48 STUNDEN",
+      titleStart: "Bauen wir Ihre digitale Infrastruktur",
+      titleHighlight: "heute gemeinsam",
+      subtitle:
+        "Erhalten Sie in 48 Stunden einen klaren Architekturplan inklusive Offline-First- und SAP/ERP-Integrationskonzept.",
+      primaryBtn: "Strategiegespräch buchen",
+      secondaryBtn: "Projekt planen (48 Std.)",
+      card1Title: "48-Std. Architekturbericht",
+      card1Desc: "Klare technische Analyse und Meilensteine",
+      card2Title: "100 % Quellcode & IP",
+      card2Desc: "Kein Vendor-Lock-in, volles Eigentum",
+      card3Title: "Enterprise SLA-Garantie",
+      card3Desc: "99,99 % Verfügbarkeit und direkter Support",
+    },
+    auth: {
+      loginTitle: "Anmelden",
+      loginSubtitle: "Zugang zu Ihrem Nexa-Kundenportal.",
+      emailLabel: "E-Mail",
+      passwordLabel: "Passwort",
+      forgotPassword: "Passwort vergessen",
+      submitBtn: "Zum Portal anmelden",
+      noAccount: "Noch kein Konto?",
+      registerLink: "Registrieren",
+      invalidCreds: "E-Mail oder Passwort ungültig.",
+      unverifiedError: "Ihre E-Mail wurde noch nicht bestätigt. Bitte prüfen Sie Ihr Postfach.",
+    },
+    checkout: {
+      orderSummary: "Bestellübersicht",
+      subtotal: "Zwischensumme",
+      vat: "20 % MwSt.",
+      totalToPay: "Gesamtbetrag",
+      paytrTitle: "PayTR 3D Secure Zahlung",
+      paytrSubtitle: "Alle Kredit- & Debitkarten",
+      liveMode: "Live PayTR",
+      testMode: "Test- / Setup-Modus",
+      sslNote: "256-Bit SSL & lizenzierter PayTR 3D Secure Schutz",
+      noCardStored: "Kartendaten werden niemals auf Nexa-Servern gespeichert",
+      instantActivation: "Sofortige Lizenz- und SSO-Aktivierung nach Zahlung",
     },
   },
 };
