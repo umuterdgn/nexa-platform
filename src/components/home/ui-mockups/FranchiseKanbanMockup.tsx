@@ -29,8 +29,8 @@ export function FranchiseKanbanMockup() {
         </span>
       </div>
 
-      {/* Mini Temsili Kanban Bordu (3 Kolon) */}
-      <div className="mt-3.5 grid grid-cols-3 gap-2 text-[10px]">
+      {/* Mini Temsili Kanban Bordu (Mobilde tek sütun, sm+ 3 Kolon) */}
+      <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
         {/* Kolon 1: Konsept & 3D Tasarım */}
         <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-1.5">
           <span className="text-slate-500 font-bold block text-[9px] uppercase">

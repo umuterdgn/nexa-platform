@@ -34,7 +34,7 @@ export function CustomArchitectureMockup() {
 
       {/* Temsili Mikroservis Veri Akış Şeması (SVG) */}
       <div className="mt-3 p-3 rounded-xl bg-slate-900/60 border border-slate-800/80">
-        <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-[10px]">
           {/* İstemci Katmanı */}
           <div className="p-2 rounded-lg bg-slate-950 border border-slate-800">
             <span className="text-cyan-400 font-bold block">Next.js 16</span>

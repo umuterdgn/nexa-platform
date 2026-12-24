@@ -48,7 +48,7 @@ export function MobileBottomBar() {
   return (
     <nav
       aria-label="Mobil Uygulama Navigasyonu"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/80 dark:border-white/[0.08] bg-white/92 dark:bg-[#060913]/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.4)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-slate-200 dark:border-white/[0.1] bg-white/95 dark:bg-[#060913]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.45)]"
     >
       <div className="grid grid-cols-5 px-1 pt-1 pb-1.5">
         {tabs.map((tab) => {

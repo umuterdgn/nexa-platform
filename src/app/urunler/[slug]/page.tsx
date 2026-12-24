@@ -186,7 +186,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         <div className="absolute top-[-10%] right-[20%] w-[500px] h-[500px] bg-blue-600/15 rounded-full blur-[150px]" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-24">
         {/* Üst Navigasyon / Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-slate-400 mb-8 font-mono">
           <Link href="/" className="hover:text-cyan-300 transition">
@@ -270,7 +270,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
             {/* Metrikler (SaaS / Şantiye KPIs) */}
             {product.heroMetrics && (
-              <div className="mt-12 grid grid-cols-2 sm:grid-cols-3 gap-6 pt-8 border-t border-slate-900">
+              <div className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8 border-t border-slate-900">
                 {product.heroMetrics.map((metric, idx) => (
                   <div key={idx}>
                     <div className="text-2xl sm:text-3xl font-black text-white tracking-tight">

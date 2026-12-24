@@ -177,12 +177,12 @@ export function Navbar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.08] bg-zinc-950/85 backdrop-blur-xl">
-      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8">
         {/* Brand Logo */}
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-6 min-w-0 shrink">
           <Link
             href="/"
-            className="font-display text-xl font-bold tracking-tight flex items-center gap-2.5 group"
+            className="font-display text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 group min-w-0"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-sm font-extrabold shadow-[0_0_15px_rgba(16,185,129,0.25)] group-hover:shadow-[0_0_20px_rgba(16,185,129,0.5)] group-hover:border-emerald-400 transition-all">
               N
@@ -565,11 +565,11 @@ export function Navbar() {
         </div>
 
         {/* Mobile Compact App Header Actions */}
-        <div className="flex items-center gap-1.5 lg:hidden">
+        <div className="flex items-center gap-1.5 shrink-0 lg:hidden">
           <button
             type="button"
             onClick={cycleTheme}
-            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-300"
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900/80 text-slate-800 dark:text-zinc-200 shadow-sm cursor-pointer"
             aria-label={`Tema: ${themeLabel}`}
           >
             {themeIcon}
@@ -581,14 +581,14 @@ export function Navbar() {
               const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length];
               setLocale(next);
             }}
-            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-white/10 bg-zinc-900/60 text-[11px] font-mono font-bold text-cyan-400"
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900/80 text-[11px] font-mono font-bold text-blue-600 dark:text-cyan-400 shadow-sm cursor-pointer"
             aria-label="Dil değiştir"
           >
             {dict.shortLabel}
           </button>
           <button
             type="button"
-            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-300"
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900/80 text-slate-800 dark:text-zinc-200 shadow-sm cursor-pointer"
             onClick={() => setOpenMobile(!openMobile)}
             aria-label="Menü"
           >
