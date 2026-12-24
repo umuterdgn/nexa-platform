@@ -44,6 +44,8 @@ export default function robots(): MetadataRoute.Robots {
         ],
         allow: [
           "/",
+          "/hizmetler",
+          "/hizmetler/*",
           "/urunler",
           "/urunler/*",
           "/cozumler",
@@ -56,6 +58,8 @@ export default function robots(): MetadataRoute.Robots {
           "/randevu",
           "/teklif-al",
           "/hakkimizda",
+          "/manifesto",
+          "/kaynaklar",
           "/llms.txt",
           "/llms-full.txt",
         ],

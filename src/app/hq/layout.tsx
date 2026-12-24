@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 export default function HqLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="min-h-screen bg-[#0A0A0C] text-zinc-100 antialiased selection:bg-[#0A84FF]/30 selection:text-white overflow-x-hidden"
+      className="hq-isolated min-h-screen bg-[#0A0A0C] text-zinc-100 antialiased selection:bg-[#0A84FF]/30 selection:text-white overflow-x-hidden"
       style={{
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif',

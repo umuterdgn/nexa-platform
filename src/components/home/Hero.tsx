@@ -4,8 +4,10 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, ShieldCheck, Zap, Calendar, Cpu, Layers, CheckCircle2 } from "lucide-react";
 import { openStrategyCallModal } from "@/lib/modal-events";
+import { useLocale } from "@/components/providers/LocaleProvider";
 
 export function Hero() {
+  const { dict } = useLocale();
   return (
     <section className="relative min-h-[92vh] flex items-center justify-center overflow-hidden pt-16 pb-20 sm:pt-24 sm:pb-28 bg-slate-950">
       {/* Dynamic Animated Ambient Background (Koyu Mavi Gradient + Elektrik Mavisi Orblar + Cyber Grid) */}
@@ -61,20 +63,20 @@ export function Hero() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400" />
             </span>
             <span className="text-xs font-semibold tracking-wide text-cyan-300 uppercase font-mono">
-              Nexa Kurumsal Mühendislik &bull; Otonom SaaS Ekosistemleri
+              {dict.hero.badge}
             </span>
           </motion.div>
 
-          {/* H1 Başlık (Sayfada Kesinlikle Tek Bir Tane: Nexa Global - Otonom B2B SaaS Çözümleri) */}
+          {/* H1 Başlık */}
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-8 text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.1]"
+            className="mt-8 text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.12]"
           >
-            Nexa Global &bull;{" "}
-            <span className="block mt-3 text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-200 to-blue-400 drop-shadow-[0_0_35px_rgba(6,182,212,0.3)]">
-              Otonom B2B SaaS Çözümleri
+            {dict.hero.titleLine1}{" "}
+            <span className="block mt-2.5 text-gradient-nexa">
+              {dict.hero.titleHighlight}
             </span>
           </motion.h1>
 
@@ -83,12 +85,9 @@ export function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto mt-7 max-w-3xl text-base sm:text-xl font-normal text-slate-300 leading-relaxed font-sans"
+            className="mx-auto mt-6 max-w-3xl text-base sm:text-xl font-normal text-slate-300 leading-relaxed font-sans"
           >
-            İnşaat ve şantiye için %100 çevrimdışı 3D BIM mimarili{" "}
-            <strong className="text-white font-semibold">Nexa ERP</strong>, çoklu mağaza rollout OS{" "}
-            <strong className="text-cyan-300 font-semibold">Nexa Franchise</strong>, hibrit bulut{" "}
-            <strong className="text-blue-300 font-semibold">Nexa POS</strong>, filo lojistiği ve SAP/OData entegre terzi işi kurumsal yazılım mühendisliği.
+            {dict.hero.subtitle}
           </motion.h2>
 
           {/* CTA Butonları */}
@@ -96,48 +95,35 @@ export function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-4"
+            className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-4"
           >
-            {/* Birincil Buton: Strateji Toplantısı Planla (Calendly Entegrasyonlu) */}
             <button
               type="button"
               onClick={() => openStrategyCallModal()}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-blue-700 px-8 py-4 text-sm font-bold text-white shadow-xl shadow-cyan-500/25 transition-all duration-300 hover:from-cyan-400 hover:to-blue-600 hover:shadow-cyan-500/40 hover:-translate-y-0.5 cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-cyan-600 to-emerald-600 px-7 py-4 text-sm font-bold text-white shadow-xl shadow-blue-600/20 transition-all duration-300 hover:opacity-95 hover:-translate-y-0.5 cursor-pointer"
             >
               <Calendar className="h-4 w-4" />
-              <span>Strateji Toplantısı Planla</span>
+              <span>{dict.hero.primaryCta}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
 
-            {/* İkincil Buton: Nexa ERP & Çözümler */}
             <Link
-              href="/urunler/nexa-erp"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 px-8 py-4 text-sm font-semibold text-slate-200 backdrop-blur-xl transition-all duration-300 hover:border-cyan-500/40 hover:bg-slate-900 hover:text-white"
+              href="/urunler"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 px-7 py-4 text-sm font-semibold text-slate-200 backdrop-blur-xl transition-all duration-300 hover:border-cyan-500/40 hover:-translate-y-0.5"
             >
-              <span>Nexa ERP (Çevrimdışı PWA & 5D BIM)</span>
+              <span>{dict.hero.secondaryCta}</span>
             </Link>
           </motion.div>
 
-          {/* Güven ve Uyumluluk Maddeleri (Semantik <ul>/<li>) */}
-          <motion.ul
-            initial={{ opacity: 0, y: 20 }}
+          {/* Güven ve Uyumluluk Maddeleri */}
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.4 }}
-            className="mt-12 flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs text-slate-400 border-t border-slate-900 pt-8"
+            className="mt-10 text-xs font-medium text-slate-400 border-t border-slate-900 pt-6"
           >
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-cyan-400" />
-              <span>Dexie.js Destekli %100 Çevrimdışı PWA</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-cyan-400" />
-              <span>SAP & OData Çift Yönlü Entegrasyon</span>
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-cyan-400" />
-              <span>%100 Kod & IP Fikri Mülkiyet Garantisi</span>
-            </li>
-          </motion.ul>
+            {dict.hero.trustNote}
+          </motion.p>
         </div>
       </div>
     </section>

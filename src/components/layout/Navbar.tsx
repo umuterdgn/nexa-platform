@@ -22,10 +22,18 @@ import {
   Sparkles,
   ArrowRight,
   TrendingDown,
+  Sun,
+  Moon,
+  Monitor,
+  Globe,
+  MapPin,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession, signOut } from "next-auth/react";
 import { openStrategyCallModal, openCommandPalette } from "@/lib/modal-events";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { useLocale } from "@/components/providers/LocaleProvider";
+import { SUPPORTED_LOCALES, TRANSLATIONS, type NexaLocale } from "@/lib/i18n/translations";
 
 interface MegaItem {
   title: string;
@@ -123,9 +131,28 @@ export function Navbar() {
   const dropdownTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const { data: session, status } = useSession();
+  const { themeMode, cycleTheme } = useTheme();
+  const { locale, dict, setLocale } = useLocale();
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const isLoggedIn = status === "authenticated";
   const isAdmin = session?.user?.role === "admin";
   const isLoading = status === "loading";
+
+  const themeIcon =
+    themeMode === "light" ? (
+      <Sun className="h-4 w-4 text-amber-500" />
+    ) : themeMode === "dark" ? (
+      <Moon className="h-4 w-4 text-cyan-400" />
+    ) : (
+      <Monitor className="h-4 w-4 text-blue-500 dark:text-blue-400" />
+    );
+
+  const themeLabel =
+    themeMode === "light"
+      ? dict.nav.themeLight
+      : themeMode === "dark"
+        ? dict.nav.themeDark
+        : dict.nav.themeSystem;
 
   const handleMouseEnter = (menuName: string) => {
     if (dropdownTimeoutRef.current) clearTimeout(dropdownTimeoutRef.current);
@@ -141,6 +168,7 @@ export function Navbar() {
   useEffect(() => {
     setActiveDropdown(null);
     setOpenMobile(false);
+    setLangMenuOpen(false);
   }, [pathname]);
 
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/hq")) {
@@ -182,7 +210,7 @@ export function Navbar() {
                   pathname.startsWith("/urunler") ? "text-emerald-400" : "text-zinc-300",
                 )}
               >
-                <span>Ürünler</span>
+                <span>{dict.nav.products}</span>
                 <ChevronDown
                   className={cn(
                     "h-3.5 w-3.5 transition-transform duration-200",
@@ -255,7 +283,7 @@ export function Navbar() {
                   pathname.startsWith("/cozumler") ? "text-emerald-400" : "text-zinc-300",
                 )}
               >
-                <span>Çözümler</span>
+                <span>{dict.nav.solutions}</span>
                 <ChevronDown
                   className={cn(
                     "h-3.5 w-3.5 transition-transform duration-200",
@@ -318,7 +346,21 @@ export function Navbar() {
               )}
             </li>
 
-            {/* 3. Başarı Hikayeleri (Direct Link) */}
+            {/* 3. Hatay & İskenderun Bölgesel Hizmetler */}
+            <li>
+              <Link
+                href="/hizmetler"
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors hover:text-white rounded-lg",
+                  pathname.startsWith("/hizmetler") ? "text-emerald-400 font-semibold" : "text-zinc-300",
+                )}
+              >
+                <MapPin className="h-3.5 w-3.5 text-cyan-400" />
+                <span>{dict.nav.localServices}</span>
+              </Link>
+            </li>
+
+            {/* 4. Başarı Hikayeleri (Direct Link) */}
             <li>
               <Link
                 href="/basari-hikayeleri"
@@ -327,11 +369,11 @@ export function Navbar() {
                   pathname === "/basari-hikayeleri" ? "text-emerald-400" : "text-zinc-300",
                 )}
               >
-                Başarı Hikayeleri
+                {dict.nav.stories}
               </Link>
             </li>
 
-            {/* 4. Kaynaklar (Mega Menu) */}
+            {/* 5. Kaynaklar (Mega Menu) */}
             <li
               className="relative"
               onMouseEnter={() => handleMouseEnter("kaynaklar")}
@@ -344,7 +386,7 @@ export function Navbar() {
                   pathname.startsWith("/kaynaklar") ? "text-emerald-400" : "text-zinc-300",
                 )}
               >
-                <span>Kaynaklar</span>
+                <span>{dict.nav.resources}</span>
                 <ChevronDown
                   className={cn(
                     "h-3.5 w-3.5 transition-transform duration-200",
@@ -407,7 +449,57 @@ export function Navbar() {
         </div>
 
         {/* Right Action Area */}
-        <div className="hidden items-center gap-3 sm:flex">
+        <div className="hidden items-center gap-2 sm:flex">
+          {/* Tema Değiştirici (Sistem / Açık / Koyu) */}
+          <button
+            type="button"
+            onClick={cycleTheme}
+            title={`Tema: ${themeLabel}`}
+            aria-label={`Tema değiştir (${themeLabel})`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-zinc-900/60 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-white/25 hover:text-white transition-all cursor-pointer"
+          >
+            {themeIcon}
+            <span className="hidden xl:inline">{themeLabel}</span>
+          </button>
+
+          {/* Dil Seçici (TR / EN / AR / DE) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((v) => !v)}
+              aria-label="Dil seç"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-zinc-900/60 px-2.5 py-1.5 text-xs font-mono font-semibold text-zinc-300 hover:border-white/25 hover:text-white transition-all cursor-pointer"
+            >
+              <Globe className="h-3.5 w-3.5 text-cyan-400" />
+              <span>{dict.shortLabel}</span>
+            </button>
+            {langMenuOpen && (
+              <div className="absolute right-0 mt-2 w-36 rounded-xl border border-white/10 bg-zinc-950 p-1.5 shadow-2xl z-50">
+                {SUPPORTED_LOCALES.map((loc: NexaLocale) => (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => {
+                      setLocale(loc);
+                      setLangMenuOpen(false);
+                    }}
+                    className={cn(
+                      "w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition cursor-pointer",
+                      locale === loc
+                        ? "bg-blue-600 text-white"
+                        : "text-zinc-300 hover:bg-zinc-900",
+                    )}
+                  >
+                    <span>{TRANSLATIONS[loc].langName}</span>
+                    <span className="font-mono text-[10px] opacity-80">
+                      {TRANSLATIONS[loc].shortLabel}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Global Command Palette Trigger Button (Cmd + K) */}
           <button
             type="button"
@@ -416,7 +508,7 @@ export function Navbar() {
             aria-label="Arama ve Komut Paleti (Ctrl+K)"
           >
             <Search className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden xl:inline">Hızlı Arama</span>
+            <span className="hidden xl:inline">{dict.nav.searchPlaceholder}</span>
             <kbd className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300 border border-white/5">
               ⌘K
             </kbd>
@@ -472,23 +564,35 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Mobile Hamburger Button */}
-        <div className="flex items-center gap-2 lg:hidden">
+        {/* Mobile Compact App Header Actions */}
+        <div className="flex items-center gap-1.5 lg:hidden">
           <button
             type="button"
-            onClick={() => openCommandPalette()}
-            className="p-2 text-zinc-400 hover:text-white"
-            aria-label="Arama"
+            onClick={cycleTheme}
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-300"
+            aria-label={`Tema: ${themeLabel}`}
           >
-            <Search size={20} />
+            {themeIcon}
           </button>
           <button
             type="button"
-            className="p-2 text-zinc-300 hover:text-white"
+            onClick={() => {
+              const idx = SUPPORTED_LOCALES.indexOf(locale);
+              const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length];
+              setLocale(next);
+            }}
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-white/10 bg-zinc-900/60 text-[11px] font-mono font-bold text-cyan-400"
+            aria-label="Dil değiştir"
+          >
+            {dict.shortLabel}
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center justify-center min-w-[38px] min-h-[38px] rounded-xl border border-white/10 bg-zinc-900/60 text-zinc-300"
             onClick={() => setOpenMobile(!openMobile)}
             aria-label="Menü"
           >
-            {openMobile ? <X size={24} /> : <Menu size={24} />}
+            {openMobile ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </nav>
@@ -537,6 +641,14 @@ export function Navbar() {
 
             {/* Doğrudan Linkler */}
             <div className="pt-2 border-t border-white/[0.06] space-y-2">
+              <Link
+                href="/hizmetler"
+                onClick={() => setOpenMobile(false)}
+                className="flex items-center justify-between py-2 text-sm font-semibold text-emerald-400"
+              >
+                <span>Hatay &amp; İskenderun Hizmetleri</span>
+                <span className="text-[10px] font-mono">8 Sayfa</span>
+              </Link>
               <Link
                 href="/randevu"
                 onClick={() => setOpenMobile(false)}

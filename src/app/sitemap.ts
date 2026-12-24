@@ -1,14 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getAllProducts } from "@/lib/services/product-service";
 import { getContents } from "@/lib/content-store";
+import { HATAY_LOCAL_SERVICES } from "@/lib/local-seo-hatay";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Dinamik Next.js Sitemap Üreticisi (MongoDB Single Source of Truth)
+ * Dinamik Next.js Sitemap Üreticisi (MongoDB + Hatay/İskenderun Local SEO + GEO)
  * URL: https://nxa.com.tr/sitemap.xml
- * Statik sayfalar + aktif ürünler + CMS makaleleri + 50 sektörel çözüm (/cozumler/[slug])
- * + 50 teknik bilgi bankası (/bilgi-bankasi/[slug]) dinamik olarak dahil edilir.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://nxa.com.tr";
@@ -16,16 +15,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${baseUrl}`, lastModified: now, changeFrequency: "daily", priority: 1.0 },
+    { url: `${baseUrl}/hizmetler`, lastModified: now, changeFrequency: "daily", priority: 0.96 },
     { url: `${baseUrl}/urunler`, lastModified: now, changeFrequency: "daily", priority: 0.95 },
-    { url: `${baseUrl}/cozumler`, lastModified: now, changeFrequency: "daily", priority: 0.95 },
+    { url: `${baseUrl}/cozumler`, lastModified: now, changeFrequency: "daily", priority: 0.92 },
     { url: `${baseUrl}/bilgi-bankasi`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${baseUrl}/basari-hikayeleri`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${baseUrl}/basari-hikayeleri`, lastModified: now, changeFrequency: "weekly", priority: 0.88 },
     { url: `${baseUrl}/blog`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
     { url: `${baseUrl}/randevu`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
     { url: `${baseUrl}/teklif-al`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/hakkimizda`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${baseUrl}/hakkimizda`, lastModified: now, changeFrequency: "monthly", priority: 0.75 },
+    { url: `${baseUrl}/manifesto`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${baseUrl}/kaynaklar`, lastModified: now, changeFrequency: "weekly", priority: 0.75 },
+    { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "weekly", priority: 0.65 },
+    { url: `${baseUrl}/llms-full.txt`, lastModified: now, changeFrequency: "weekly", priority: 0.65 },
   ];
+
+  const localSeoEntries: MetadataRoute.Sitemap = HATAY_LOCAL_SERVICES.map((srv) => ({
+    url: `${baseUrl}/hizmetler/${srv.slug}`,
+    lastModified: now,
+    changeFrequency: "weekly" as const,
+    priority: 0.95,
+  }));
 
   let productEntries: MetadataRoute.Sitemap = [];
   try {
@@ -63,5 +73,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn("[Sitemap] CMS içerikleri çekilemedi:", error);
   }
 
-  return [...staticPages, ...productEntries, ...contentEntries];
+  return [...staticPages, ...localSeoEntries, ...productEntries, ...contentEntries];
 }

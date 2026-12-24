@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { SessionProvider } from "@/components/providers/SessionProvider";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { LocaleProvider } from "@/components/providers/LocaleProvider";
 import { Navbar } from "@/components/layout/Navbar";
+import { MobileBottomBar } from "@/components/layout/MobileBottomBar";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { StrategyCallModal } from "@/components/modals/StrategyCallModal";
 import "./globals.css";
@@ -83,37 +86,71 @@ export const metadata: Metadata = {
   },
 };
 
-// Strict GEO & SEO JSON-LD Schema: Organization, Person, and WebSite
+// Strict GEO & SEO JSON-LD Schema: Organization, LocalBusiness / ProfessionalService, Person, and WebSite
 const organizationAndPersonSchema = {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": ["LocalBusiness", "ProfessionalService"],
+      "@id": "https://nxa.com.tr/#localbusiness",
+      "name": "Nexa",
+      "url": "https://nxa.com.tr",
+      "image": "https://nxa.com.tr/icon-512.png",
+      "logo": "https://nxa.com.tr/icon-512.png",
+      "email": "info@nxa.com.tr",
+      "priceRange": "₺₺₺",
+      "description":
+        "İskenderun, Hatay merkezli yazılım firması Nexa: Özel Yazılım, Kurumsal Web Sitesi, E-Ticaret Altyapıları, Kasa/POS & Restoran Sistemleri (NEXAKASAPOS), İnşaat/Şantiye ERP (Nexa ERP) ve Randevu & CRM (Tam Vaktinde).",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "İskenderun",
+        "addressRegion": "Hatay",
+        "addressCountry": "TR",
+      },
+      "areaServed": [
+        { "@type": "City", "name": "İskenderun" },
+        { "@type": "City", "name": "Antakya" },
+        { "@type": "City", "name": "Arsuz" },
+        { "@type": "City", "name": "Payas" },
+        { "@type": "City", "name": "Dörtyol" },
+        { "@type": "City", "name": "Belen" },
+        { "@type": "City", "name": "Erzin" },
+        { "@type": "City", "name": "Kırıkhan" },
+        { "@type": "City", "name": "Reyhanlı" },
+        { "@type": "City", "name": "Samandağ" },
+        { "@type": "AdministrativeArea", "name": "Hatay" },
+        { "@type": "Country", "name": "Türkiye" },
+      ],
+      "sameAs": [
+        "https://github.com/umuterdgn",
+        "https://www.linkedin.com/in/umuterdgn",
+      ],
+    },
+    {
       "@type": "SoftwareCompany",
       "@id": "https://nxa.com.tr/#organization",
       "name": "Nexa",
-      "legalName": "Nexa Global Yazılım Teknolojileri",
-      "alternateName": ["Nexa Global", "Nexa Yazılım", "Nexa Software"],
+      "legalName": "Nexa Yazılım Teknolojileri",
+      "alternateName": ["Nexa Yazılım", "Nexa Software", "nxa.com.tr"],
       "url": "https://nxa.com.tr",
-      "logo": "https://nxa.com.tr/logo.png",
+      "logo": "https://nxa.com.tr/icon-512.png",
       "description":
-        "Nexa Global: B2B kurumsal şirketler için inşaat ve şantiye ERP (Nexa ERP), çoklu mağaza rollout OS (Nexa Franchise), hibrit bulut POS (Nexa POS), lojistik e-ticaret ve SAP/OData entegre terzi işi yazılım mühendisliği.",
+        "Nexa (nxa.com.tr): İskenderun, Hatay merkezli B2B yazılım ve SaaS şirketi. Özel yazılım, kurumsal web sitesi, e-ticaret altyapıları, NEXAKASAPOS kasa/restoran POS, Nexa ERP inşaat/şantiye ERP ve Tam Vaktinde randevu & CRM sistemleri.",
       "founder": {
         "@id": "https://nxa.com.tr/#founder",
       },
       "knowsAbout": [
-        "Nexa yazılım",
+        "İskenderun yazılım firması",
+        "Hatay yazılım firması",
+        "İskenderun web sitesi",
+        "Hatay web tasarım",
+        "Hatay e-ticaret sitesi",
+        "NEXAKASAPOS",
         "Nexa ERP",
-        "Umut Erdoğan",
-        "Nexa Franchise",
-        "Nexa POS",
-        "Nexa Commerce",
-        "Nexa Custom",
+        "Tam Vaktinde",
+        "Özel Yazılım Geliştirme",
         "Çevrimdışı Şantiye ERP",
         "Dexie.js Offline-First PWA",
-        "3D BIM Hakediş Blokesi",
-        "İnşaat Common Data Environment (CDE)",
-        "Özel Kurumsal Yazılım Şirketi",
-        "NeonDB Serverless PostgreSQL",
         "SAP & OData Entegrasyonu",
       ],
     },
@@ -128,28 +165,26 @@ const organizationAndPersonSchema = {
       "alumniOf": "İskenderun Teknik Üniversitesi",
       "knowsAbout": [
         "Umut Erdoğan",
-        "Nexa yazılım",
-        "Nexa ERP Mimarı",
+        "Nexa",
+        "Nexa ERP",
+        "NEXAKASAPOS",
         "Full-Stack Software Architecture",
         "B2B SaaS Engineering",
-        "Dexie.js & Offline-First PWA",
-        "3D/5D BIM Construction ERP",
-        "NeonDB & Serverless PostgreSQL",
+        "Offline-First PWA",
         "Next.js & React Native",
-        "SAP & OData Entegrasyonu",
       ],
     },
     {
       "@type": "WebSite",
       "@id": "https://nxa.com.tr/#website",
       "url": "https://nxa.com.tr",
-      "name": "Nexa Global - Otonom B2B SaaS Çözümleri",
+      "name": "Nexa — Özel Yazılım, Web, E-Ticaret, POS ve ERP Ekosistemi",
       "description":
-        "Nexa Global: B2B Kurumsal Şirketler İçin SaaS, ERP, POS, IoT ve Özel Yazılım Ekosistemleri.",
+        "İskenderun, Hatay merkezli Nexa: Özel yazılım, kurumsal web sitesi, e-ticaret, NEXAKASAPOS, Nexa ERP ve Tam Vaktinde.",
       "publisher": {
         "@id": "https://nxa.com.tr/#organization",
       },
-      "inLanguage": "tr-TR",
+      "inLanguage": ["tr-TR", "en-US", "ar-SA", "de-DE"],
     },
   ],
 };
@@ -163,11 +198,19 @@ export default function RootLayout({
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "G-NEXA2026B2B";
 
   return (
-    <html lang="tr" className="dark scroll-smooth" suppressHydrationWarning>
+    <html lang="tr" className="scroll-smooth" suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} ${poppins.variable} min-h-screen bg-slate-950 font-sans text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200`}
+        className={`${inter.variable} ${poppins.variable} min-h-screen font-sans antialiased selection:bg-blue-500/25`}
       >
+        {/* Zero-FOUC System Theme & Locale Bootstrap */}
+        <script
+          id="nexa-theme-locale-init"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('nexa_theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d){r.classList.add('dark');r.classList.remove('light');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.classList.add('light');r.style.colorScheme='light';}var l=localStorage.getItem('nexa_locale');if(!l){var n=(navigator.language||'tr').toLowerCase().split('-')[0];l=['tr','en','ar','de'].indexOf(n)>=0?n:'tr';}r.lang=l;r.dir=l==='ar'?'rtl':'ltr';}catch(e){}})();`,
+          }}
+        />
         {/* Organization & Person Schema.org JSON-LD (Body içinde hydration-safe enjeksiyon) */}
         <script
           id="organization-schema-ldjson"
@@ -204,12 +247,17 @@ export default function RootLayout({
           </>
         )}
 
-        <SessionProvider>
-          <Navbar />
-          {children}
-          <CommandPalette />
-          <StrategyCallModal />
-        </SessionProvider>
+        <ThemeProvider>
+          <LocaleProvider>
+            <SessionProvider>
+              <Navbar />
+              {children}
+              <MobileBottomBar />
+              <CommandPalette />
+              <StrategyCallModal />
+            </SessionProvider>
+          </LocaleProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
