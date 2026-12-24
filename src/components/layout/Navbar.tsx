@@ -346,22 +346,8 @@ export function Navbar() {
               )}
             </li>
 
-            {/* 3. Bölgesel Hizmetler */}
+            {/* 3. Başarı Hikayeleri (Direct Link) */}
             <li className="shrink-0">
-              <Link
-                href="/hizmetler"
-                className={cn(
-                  "flex items-center gap-1 px-2.5 py-2 text-[13px] font-medium whitespace-nowrap transition-colors hover:text-white rounded-lg",
-                  pathname.startsWith("/hizmetler") ? "text-emerald-400 font-semibold" : "text-zinc-300",
-                )}
-              >
-                <MapPin className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-                <span>{dict.mobileBar.services}</span>
-              </Link>
-            </li>
-
-            {/* 4. Başarı Hikayeleri (Direct Link) */}
-            <li className="hidden xl:block shrink-0">
               <Link
                 href="/basari-hikayeleri"
                 className={cn(
@@ -636,14 +622,6 @@ export function Navbar() {
 
             {/* Doğrudan Linkler */}
             <div className="pt-2 border-t border-white/[0.06] space-y-2">
-              <Link
-                href="/hizmetler"
-                onClick={() => setOpenMobile(false)}
-                className="flex items-center justify-between py-2 text-sm font-semibold text-emerald-400"
-              >
-                <span>Hatay &amp; İskenderun Hizmetleri</span>
-                <span className="text-[10px] font-mono">8 Sayfa</span>
-              </Link>
               <Link
                 href="/randevu"
                 onClick={() => setOpenMobile(false)}

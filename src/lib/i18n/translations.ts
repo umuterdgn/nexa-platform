@@ -135,25 +135,25 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       portal: "Portal",
     },
     hero: {
-      badge: "İskenderun, Hatay Merkezli • Türkiye Geneli B2B SaaS",
+      badge: "Nexa Kurumsal Mühendislik • B2B SaaS Ekosistemleri",
       titleLine1: "İşletmeniz İçin Otonom",
       titleHighlight: "Yazılım & SaaS Ekosistemleri",
       subtitle:
         "Nexa ERP, NEXAKASAPOS, Tam Vaktinde ve kuruma özel web/e-ticaret yazılımlarıyla operasyonlarınızı hızlandırın, kayıpları sıfırlayın.",
       primaryCta: "Strateji Toplantısı Planla",
       secondaryCta: "Ürünleri İncele",
-      trustNote: "%99.99 Uptime SLA • Offline-First Mimari • Yerel & Uzaktan Destek",
+      trustNote: "%99.99 Uptime SLA • Offline-First Mimari • 7/24 Kurumsal Destek",
     },
     footer: {
       tagline:
-        "İskenderun, Hatay merkezli B2B yazılım mühendisliği: Özel Yazılım, Kurumsal Web, E-Ticaret, NEXAKASAPOS, Nexa ERP ve Tam Vaktinde.",
+        "İşletmeler için otonom ekosistemler, B2B dikey SaaS ürünleri (Nexa ERP, NEXAKASAPOS, Tam Vaktinde) ve kuruma özel yazılım mimarisi.",
       status: "Tüm Sistemler Operasyonel — %99.99 Uptime SLA",
       platformTitle: "Platform & Ürünler",
-      regionalTitle: "Hatay & İskenderun Hizmetleri",
+      regionalTitle: "Hizmetler",
       companyTitle: "Kurumsal & İletişim",
       plan48h: "48 Saatte Proje Planlama",
       rights: "Tüm hakları saklıdır.",
-      location: "İskenderun, Hatay — Türkiye",
+      location: "Türkiye",
     },
     localSeo: {
       quickSummaryTitle: "Kısa Özet / Neden Nexa?",
@@ -240,7 +240,7 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       portal: "Portal",
     },
     hero: {
-      badge: "Based in Iskenderun, Hatay • Global B2B SaaS Engineering",
+      badge: "Nexa Enterprise Engineering • B2B SaaS Ecosystems",
       titleLine1: "Autonomous Software &",
       titleHighlight: "B2B SaaS Ecosystems",
       subtitle:
@@ -251,14 +251,14 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
     },
     footer: {
       tagline:
-        "B2B software engineering headquartered in Iskenderun, Hatay: Custom Software, Corporate Web, E-Commerce, NEXAKASAPOS, Nexa ERP & Tam Vaktinde.",
+        "Autonomous B2B SaaS ecosystems, enterprise vertical products (Nexa ERP, NEXAKASAPOS, Tam Vaktinde), and custom software architecture.",
       status: "All Systems Operational — 99.99% Uptime SLA",
       platformTitle: "Platform & Products",
-      regionalTitle: "Hatay & Iskenderun Services",
+      regionalTitle: "Services",
       companyTitle: "Company & Contact",
       plan48h: "48-Hour Project Blueprint",
       rights: "All rights reserved.",
-      location: "Iskenderun, Hatay — Turkey",
+      location: "Global",
     },
     localSeo: {
       quickSummaryTitle: "Executive Summary / Why Nexa?",
@@ -345,25 +345,25 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       portal: "البوابة",
     },
     hero: {
-      badge: "مقرنا إسكندرون، هاتاي • حلول برمجية و SaaS للشركات",
+      badge: "هندسة Nexa للمؤسسات • منظومات B2B SaaS",
       titleLine1: "منظومات برمجية ذكية",
       titleHighlight: "وحلول SaaS متكاملة للأعمال",
       subtitle:
         "ضاعف كفاءة عملياتك مع Nexa ERP و NEXAKASAPOS و Tam Vaktinde وتطوير المواقع والمتاجر الإلكترونية المخصصة.",
       primaryCta: "احجز اجتماعاً استراتيجياً",
       secondaryCta: "استكشف المنتجات",
-      trustNote: "جاهزية %99.99 • عمل بدون إنترنت • دعم فني ميداني وعن بُعد",
+      trustNote: "جاهزية %99.99 • عمل بدون إنترنت • دعم فني متكامل",
     },
     footer: {
       tagline:
-        "هندسة برمجيات B2B انطلاقاً من إسكندرون، هاتاي: برمجيات مخصصة، مواقع شركات، تجارة إلكترونية، أنظمة كاشير POS و ERP.",
+        "منظومات برمجية متكاملة ومنتجات SaaS للشركات (Nexa ERP، NEXAKASAPOS، Tam Vaktinde) وهندسة برمجيات مخصصة.",
       status: "جميع الأنظمة تعمل بكفاءة — %99.99 SLA",
       platformTitle: "المنصة والمنتجات",
-      regionalTitle: "خدمات هاتاي وإسكندرون",
+      regionalTitle: "الخدمات",
       companyTitle: "الشركة والتواصل",
       plan48h: "خطة المشروع خلال 48 ساعة",
       rights: "جميع الحقوق محفوظة.",
-      location: "إسكندرون، هاتاي — تركيا",
+      location: "Global",
     },
     localSeo: {
       quickSummaryTitle: "ملخص سريع / لماذا Nexa؟",
@@ -450,7 +450,7 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
       portal: "Portal",
     },
     hero: {
-      badge: "Hauptsitz Iskenderun, Hatay • B2B SaaS & Software-Architektur",
+      badge: "Nexa Enterprise Engineering • B2B-SaaS-Ökosysteme",
       titleLine1: "Autonome Software- &",
       titleHighlight: "B2B-SaaS-Ökosysteme",
       subtitle:
@@ -461,14 +461,14 @@ export const TRANSLATIONS: Record<NexaLocale, NexaDictionary> = {
     },
     footer: {
       tagline:
-        "B2B-Softwareentwicklung aus Iskenderun, Hatay: Individualsoftware, Unternehmenswebsites, E-Commerce, NEXAKASAPOS, Nexa ERP & CRM.",
+        "Autonome B2B-SaaS-Ökosysteme (Nexa ERP, NEXAKASAPOS, Tam Vaktinde) und maßgeschneiderte Unternehmenssoftware.",
       status: "Alle Systeme betriebsbereit — 99,99 % SLA",
       platformTitle: "Plattform & Produkte",
-      regionalTitle: "Hatay & Iskenderun Services",
+      regionalTitle: "Leistungen",
       companyTitle: "Unternehmen & Kontakt",
       plan48h: "Projektplanung in 48 Std.",
       rights: "Alle Rechte vorbehalten.",
-      location: "Iskenderun, Hatay — Türkei",
+      location: "Global",
     },
     localSeo: {
       quickSummaryTitle: "Kurzfassung / Warum Nexa?",

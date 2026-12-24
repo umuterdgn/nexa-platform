@@ -26,10 +26,10 @@ export function MobileBottomBar() {
       match: (p: string) => p.startsWith("/urunler"),
     },
     {
-      href: "/hizmetler",
-      label: dict.mobileBar.services,
-      icon: MapPin,
-      match: (p: string) => p.startsWith("/hizmetler") || p.startsWith("/cozumler"),
+      href: "/cozumler",
+      label: dict.nav.solutions,
+      icon: Layers,
+      match: (p: string) => p.startsWith("/cozumler"),
     },
     {
       href: "/teklif-al",
